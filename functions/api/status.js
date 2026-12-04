@@ -12,7 +12,7 @@ export async function onRequest({ request, env }) {
   const m = /^ref_(\d+)$/.exec(String(body.ref || ""));
   if (m) { try { await recordReferral(env, m[1], user.id); } catch {} }
   const [charges, unlocks, first, stars, refs, bot, wd] = await Promise.all([
-    listPaid(env, user.id), listUnlocks(env, user.id), firstSeen(env, user.id), getStars(env, user.id), countReferrals(env, user.id), botInfo(env, new URL(request.url).origin), listWithdrawals(env, user.id),
+    listPaid(env, user.id), listUnlocks(env, user.id), firstSeen(env, user.id, user.language_code), getStars(env, user.id), countReferrals(env, user.id), botInfo(env, new URL(request.url).origin), listWithdrawals(env, user.id),
   ]);
   return json({ count: charges.length, charges, unlocks, firstSeen: first, stars, refs, bot: bot && bot.name, mainApp: !!(bot && bot.main), uid: user.id, wd, now: Date.now() });
 }

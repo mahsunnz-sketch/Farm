@@ -8,6 +8,8 @@ import * as admin from "../functions/api/admin.js";
 import * as admintest from "../functions/api/admintest.js";
 import * as gold from "../functions/api/gold.js";
 import * as withdraw from "../functions/api/withdraw.js";
+import * as remind from "../functions/api/remind.js";
+import { remindUsers } from "./lib/tg.js";
 import * as adminwd from "../functions/api/adminwd.js";
 
 const routes = {
@@ -20,6 +22,7 @@ const routes = {
   "/api/admintest": admintest,
   "/api/withdraw": withdraw,
   "/api/adminwd": adminwd,
+  "/api/remind": remind,
 };
 
 export default {
@@ -31,5 +34,9 @@ export default {
       return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "content-type": "application/json" } });
     }
     return env.ASSETS.fetch(request);
+  },
+  // Her saat başı: 24 saattir girmeyen oyunculara hatırlatma gönder
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(remindUsers(env).catch(() => {}));
   },
 };

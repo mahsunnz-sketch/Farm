@@ -90,6 +90,9 @@ export async function init(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wallet_log (charge TEXT PRIMARY KEY, uid TEXT NOT NULL, delta INTEGER NOT NULL, at INTEGER NOT NULL)"),
   ]);
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN seen INTEGER").run(); } catch {}
+  for (const col of ["lang TEXT", "reminded INTEGER", "rcount INTEGER DEFAULT 0", "blocked INTEGER DEFAULT 0"]) {
+    try { await env.DB.prepare("ALTER TABLE users ADD COLUMN " + col).run(); } catch {}
+  }
   ready = true;
 }
 
@@ -120,10 +123,10 @@ export async function recordUnlock(env, uid, item, chargeId) {
 }
 
 // Oyuncunun ilk görüldüğü an (gün sayacı için, sunucu saatiyle)
-export async function firstSeen(env, uid) {
+export async function firstSeen(env, uid, lang) {
   await init(env);
   await env.DB.prepare("INSERT OR IGNORE INTO users (uid, first) VALUES (?, ?)").bind(String(uid), Date.now()).run();
-  await env.DB.prepare("UPDATE users SET seen = ? WHERE uid = ?").bind(Date.now(), String(uid)).run();
+  await env.DB.prepare("UPDATE users SET seen = ?, rcount = 0, blocked = 0, lang = COALESCE(?, lang) WHERE uid = ?").bind(Date.now(), lang ? String(lang).slice(0, 2).toLowerCase() : null, String(uid)).run();
   const row = await env.DB.prepare("SELECT first FROM users WHERE uid = ?").bind(String(uid)).first();
   return row ? row.first : Date.now();
 }
@@ -355,4 +358,52 @@ export async function poolStatus(env) {
   const stars = Math.max(0, (p ? p.s : 0) - (w ? w.s : 0));   // harcanmış (kazanılmış) Stars
   const net = stars * STAR_USD, pool = net * POOL_PCT, committed = c ? c.u : 0;
   return { stars, net, pool, committed, available: Math.max(0, pool - committed) };
+}
+
+// --- 24 saat girmeyen oyunculara hatırlatma (bot mesajı + fotoğraf + Oyna düğmesi) ---
+const REMIND = {
+  tr: ["🌾 24 saattir çiftliğini ziyaret etmedin!\n\nHasat ettiklerin seni bekliyor. Şimdi markette sat, altın kazan ve çiftliğini büyüt 🚜💰", "🌾 Çiftliğe git"],
+  en: ["🌾 You haven't visited your farm for 24 hours!\n\nYour harvest is waiting. Sell it at the market now, earn gold and grow your farm 🚜💰", "🌾 Go to the farm"],
+  ru: ["🌾 Ты не заходил на ферму уже 24 часа!\n\nУрожай ждёт тебя. Продай его на рынке, заработай золото и развивай ферму 🚜💰", "🌾 На ферму"],
+  id: ["🌾 Sudah 24 jam kamu belum mengunjungi pertanianmu!\n\nPanenmu menunggu. Jual di pasar sekarang, dapatkan emas dan kembangkan pertanianmu 🚜💰", "🌾 Ke pertanian"],
+  az: ["🌾 24 saatdır təsərrüfatına baş çəkmədin!\n\nMəhsulun səni gözləyir. İndi bazarda sat, qızıl qazan və təsərrüfatını böyüt 🚜💰", "🌾 Təsərrüfata get"],
+  ar: ["🌾 لم تزر مزرعتك منذ 24 ساعة!\n\nمحصولك في انتظارك. بعه الآن في السوق واكسب الذهب ووسّع مزرعتك 🚜💰", "🌾 اذهب إلى المزرعة"],
+  es: ["🌾 ¡Llevas 24 horas sin visitar tu granja!\n\nTu cosecha te espera. Véndela ahora en el mercado, gana oro y haz crecer tu granja 🚜💰", "🌾 Ir a la granja"],
+  de: ["🌾 Du warst seit 24 Stunden nicht auf deiner Farm!\n\nDeine Ernte wartet. Verkaufe sie jetzt auf dem Markt, verdiene Gold und baue deine Farm aus 🚜💰", "🌾 Zur Farm"],
+  fr: ["🌾 Tu n'as pas visité ta ferme depuis 24 heures !\n\nTa récolte t'attend. Vends-la au marché, gagne de l'or et fais grandir ta ferme 🚜💰", "🌾 Aller à la ferme"],
+  pt: ["🌾 Você não visita sua fazenda há 24 horas!\n\nSua colheita está esperando. Venda no mercado agora, ganhe ouro e faça sua fazenda crescer 🚜💰", "🌾 Ir à fazenda"],
+};
+export const SITE = "https://goosefarms.mahsunn-z.workers.dev";
+export async function sendReminder(env, uid, lang) {
+  const t = REMIND[String(lang || "tr").slice(0, 2)] || REMIND.en;
+  const base = env.PUBLIC_URL || SITE;
+  const markup = { inline_keyboard: [[{ text: t[1], web_app: { url: base } }]] };
+  let r = await tgApi(env, "sendPhoto", { chat_id: uid, photo: base + "/welcome.jpg", caption: t[0], reply_markup: markup });
+  if (r && !r.ok && r.error_code !== 403 && r.error_code !== 429) r = await tgApi(env, "sendMessage", { chat_id: uid, text: t[0], reply_markup: markup });
+  return r || { ok: false };
+}
+export async function remindUsers(env, limit = 150) {
+  await init(env);
+  const now = Date.now(), cut = now - 86400000;
+  const rows = (await env.DB.prepare("SELECT uid, lang FROM users WHERE seen IS NOT NULL AND seen < ? AND (reminded IS NULL OR reminded < ?) AND COALESCE(blocked,0) = 0 AND COALESCE(rcount,0) < 5 ORDER BY seen DESC LIMIT ?").bind(cut, cut, limit).all()).results || [];
+  let sent = 0, blocked = 0, failed = 0;
+  for (const u of rows) {
+    await env.DB.prepare("UPDATE users SET reminded = ?, rcount = COALESCE(rcount,0) + 1 WHERE uid = ?").bind(Date.now(), u.uid).run();
+    let r;
+    try { r = await sendReminder(env, u.uid, u.lang); } catch { r = { ok: false }; }
+    if (r.ok) sent++;
+    else if (r.error_code === 403 || r.error_code === 400) { blocked++; await env.DB.prepare("UPDATE users SET blocked = 1 WHERE uid = ?").bind(u.uid).run(); }
+    else if (r.error_code === 429) { failed++; await env.DB.prepare("UPDATE users SET reminded = NULL, rcount = MAX(0, COALESCE(rcount,1) - 1) WHERE uid = ?").bind(u.uid).run(); break; }
+    else failed++;
+    await new Promise((res) => setTimeout(res, 50));
+  }
+  return { due: rows.length, sent, blocked, failed };
+}
+export async function remindStats(env) {
+  await init(env);
+  const now = Date.now();
+  const a = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE reminded > ?").bind(now - 86400000).first();
+  const b = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE COALESCE(blocked,0) = 1").first();
+  const c = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE seen < ? AND (reminded IS NULL OR reminded < ?) AND COALESCE(blocked,0) = 0 AND COALESCE(rcount,0) < 5").bind(now - 86400000, now - 86400000).first();
+  return { sent24: a ? a.n : 0, blocked: b ? b.n : 0, due: c ? c.n : 0 };
 }

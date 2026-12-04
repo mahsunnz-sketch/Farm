@@ -48,6 +48,7 @@ button{background:var(--acc);color:#fff;border:0;margin-top:8px;cursor:pointer}
 <h2>Test aracı</h2><div class="card"><input id="tuid" type="text" inputmode="numeric" placeholder="Oyuncu ID (örn. 8626289466)" autocomplete="off">
 <button onclick="tst('')">Hesabı test için hazırla (100 gün, kilitler açık, 1M altın)</button>
 <button onclick="tst('&pool=1')">Hazırla + test geliri ekle (havuz dolsun)</button>
+<button onclick="rem()">Bu ID'ye hatırlatma mesajı gönder (deneme)</button>
 <button onclick="tst('&undo=1')">Testi geri al (kilit/altın/sahte gelir silinir)</button><div class="sub" id="tmsg"></div></div>
 <h2>Son ödemeler</h2><div class="card wrap"><table id="rec"></table></div>
 <h2>Satın alınan kilitler</h2><div class="card wrap"><table id="unl"></table></div>
@@ -69,7 +70,7 @@ function load(){
     $('upd').textContent='Güncellendi: '+new Date(d.now).toLocaleTimeString('tr-TR')+' · 30 sn\'de bir yenilenir';
     var u=d.users,p=d.payments,w=d.wallet;
     $('top').innerHTML=tile('Toplam oyuncu',nf(u.total))+tile('Aktif (24 sa)',nf(u.active24),'7 gün: '+nf(u.active7))+tile('Yeni (24 sa)',nf(u.new24),'7 gün: '+nf(u.new7))+tile('Gelen Stars',nf(p.stars)+' ⭐',nf(p.count)+' ödeme');
-    $('mid').innerHTML=tile('Oyuncu bakiyeleri',nf(w.balance)+' ⭐',nf(w.holders)+' kişi')+tile('Yüklenen toplam',nf(w.deposited)+' ⭐',nf(w.deposits)+' yükleme')+tile('Bakiyeden harcanan',nf(w.spent)+' ⭐',nf(w.spends)+' alım')+tile('Davet',nf(d.referrals.total))+tile('Ödemeli çiftçi',nf(d.shop.paidFarmers))+tile('30 günü dolan',nf(u.eligible30),'çekime hak kazanan')+tile('Bekleyen çekim',nf(d.withdrawals.requested),'USDT TRC20')+tile('Net gelir',nf(d.pool.net)+' $',nf(d.pool.stars)+' ⭐ × 0,013')+tile('Ödeme havuzu (%30)',nf(d.pool.pool)+' $','ayrılan/ödenen: '+nf(d.pool.committed)+' $')+tile('Kalan havuz',nf(d.pool.available)+' $','çekilebilir')+tile('Net kalan',nf(d.pool.net-d.pool.committed)+' $','gelir − ödeme');
+    $('mid').innerHTML=tile('Oyuncu bakiyeleri',nf(w.balance)+' ⭐',nf(w.holders)+' kişi')+tile('Yüklenen toplam',nf(w.deposited)+' ⭐',nf(w.deposits)+' yükleme')+tile('Bakiyeden harcanan',nf(w.spent)+' ⭐',nf(w.spends)+' alım')+tile('Davet',nf(d.referrals.total))+tile('Ödemeli çiftçi',nf(d.shop.paidFarmers))+tile('30 günü dolan',nf(u.eligible30),'çekime hak kazanan')+tile('Bekleyen çekim',nf(d.withdrawals.requested),'USDT TRC20')+tile('Net gelir',nf(d.pool.net)+' $',nf(d.pool.stars)+' ⭐ × 0,013')+tile('Ödeme havuzu (%30)',nf(d.pool.pool)+' $','ayrılan/ödenen: '+nf(d.pool.committed)+' $')+tile('Kalan havuz',nf(d.pool.available)+' $','çekilebilir')+tile('Hatırlatma (24 saat)',nf(d.remind.sent24),'bekleyen '+nf(d.remind.due)+' · ulaşılamayan '+nf(d.remind.blocked))+tile('Net kalan',nf(d.pool.net-d.pool.committed)+' $','gelir − ödeme');
     var ST={pending:'Bekliyor',paid:'Ödendi',rejected:'Reddedildi'};
     $('wd').innerHTML='<tr><th>No</th><th>Oyuncu</th><th>Adres</th><th class="r">USDT</th><th>Durum</th><th>İşlem</th></tr>'+((d.wdList||[]).map(function(w){
       var days=w.first?Math.floor((w.at-w.first)/864e5):'?',info=''; try{var st=JSON.parse(w.stats||'{}');info='<br><small'+(st.coins/Math.max(1,days)>60000?' style="color:#e5484d"':'')+'>'+(st.coins/Math.max(1,days)>60000?'⚠ şüpheli · ':'')+'gün '+days+' · sunucu altını '+nf(w.srv)+' · telefon '+nf(st.coins)+' · nakit '+nf(st.cash)+'</small>'}catch(e){}
@@ -86,6 +87,8 @@ function load(){
 }
 function tst(q){var id=$('tuid').value.replace(/\D/g,'');if(!id){$('tmsg').textContent='Önce oyuncu ID yaz.';return}
   fetch('/api/admintest?uid='+id+q,{headers:{'x-admin-key':KEY}}).then(function(r){return r.json().then(function(j){$('tmsg').textContent=r.ok?(j.note||'Geri alındı.'):'Hata: '+(j.error||r.status);load()})}).catch(function(){$('tmsg').textContent='Gönderilemedi.'})}
+function rem(){var id=$('tuid').value.replace(/\D/g,'');if(!id){$('tmsg').textContent='Önce oyuncu ID yaz.';return}
+  fetch('/api/remind?uid='+id,{headers:{'x-admin-key':KEY}}).then(function(r){return r.json()}).then(function(j){$('tmsg').textContent=j.ok?'Hatırlatma gönderildi, Telegram\'ı kontrol et.':'Gönderilemedi: '+(j.error||'')}).catch(function(){$('tmsg').textContent='Gönderilemedi.'})}
 function wdDo(id,a){var tx='';if(a==='paid'){tx=prompt('İşlem numarası (TXID) — boş bırakabilirsin:')||''}else if(!confirm('Reddedilirse oyuncunun altını iade edilir. Emin misin?'))return;
   if(a==='paid'&&!confirm('Parayı gönderdin mi? Bu işaret geri alınamaz.'))return;
   fetch('/api/adminwd',{method:'POST',headers:{'x-admin-key':KEY,'content-type':'application/json'},body:JSON.stringify({id:id,action:a,txid:tx})}).then(function(r){if(!r.ok)r.json().then(function(j){alert(j&&j.error==='conditions'?'Onaylanamaz: oyuncunun bütün hayvanların kilidi açık değil ya da talep 1.000.000 altının altında.':'İşlem yapılamadı (zaten sonuçlanmış olabilir).')}).catch(function(){});load()})}
