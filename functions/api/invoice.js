@@ -1,4 +1,4 @@
-import { json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock } from "../../src/lib/tg.js";
+import { json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -17,6 +17,13 @@ export async function onRequest({ request, env }) {
     title = `${amount} Yıldız yükle`;
     description = `Çiftlik Vadisi: oyun bakiyene ${amount} Yıldız`;
     payload = `dep:${amount}:${user.id}`;
+  } else if (item === "S0") {
+    wallet = true;
+    if (!(await starterOffer(env, user.id))) return json({ error: "not_available" }, 409);
+    amount = STARTER_PRICE;
+    title = "Başlangıç Paketi";
+    description = "Çiftlik Vadisi: yeni çiftçi + ördek + nakit (ilk gün, tek seferlik)";
+    payload = `starter:${user.id}`;
   } else if (item === "farmer") {
     wallet = true;
     const paid = await listPaid(env, user.id);
@@ -41,7 +48,8 @@ export async function onRequest({ request, env }) {
     const charge = `w:${user.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
     if (await spendStars(env, user.id, amount, charge)) {
       try {
-        if (item === "farmer") await recordPaid(env, user.id, charge);
+        if (item === "S0") await grantStarter(env, user.id, charge);
+        else if (item === "farmer") await recordPaid(env, user.id, charge);
         else {
           await recordUnlock(env, user.id, item, charge);
           if (EARLY[item]) await recordUnlock(env, user.id, EARLY[item], charge);

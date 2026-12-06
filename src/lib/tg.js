@@ -90,6 +90,9 @@ export async function init(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS wallet_log (charge TEXT PRIMARY KEY, uid TEXT NOT NULL, delta INTEGER NOT NULL, at INTEGER NOT NULL)"),
   ]);
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN seen INTEGER").run(); } catch {}
+  for (const col of ["pend REAL DEFAULT 0", "earned INTEGER DEFAULT 0"]) {
+    try { await env.DB.prepare("ALTER TABLE referrals ADD COLUMN " + col).run(); } catch {}
+  }
   for (const col of ["lang TEXT", "reminded INTEGER", "rcount INTEGER DEFAULT 0", "blocked INTEGER DEFAULT 0"]) {
     try { await env.DB.prepare("ALTER TABLE users ADD COLUMN " + col).run(); } catch {}
   }
@@ -339,7 +342,7 @@ export async function goldSync(env, uid, coins, base) {
   let bal = row.bal;
   if (base !== null && base !== undefined && Number.isFinite(Number(base))) {
     const delta = coins - Math.floor(Number(base));
-    if (delta > 0) { const acc = Math.min(delta, Math.floor(credit)); credit -= acc; bal += acc; }
+    if (delta > 0) { const acc = Math.min(delta, Math.floor(credit)); credit -= acc; bal += acc; if (acc > 0) { try { await creditInviter(env, uid, acc); } catch {} } }
     else bal = Math.max(0, bal + delta);
   }
   await env.DB.prepare("UPDATE gold SET bal = ?, credit = ?, at = ? WHERE uid = ?").bind(bal, credit, now, uid).run();
@@ -407,4 +410,47 @@ export async function remindStats(env) {
   const b = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE COALESCE(blocked,0) = 1").first();
   const c = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE seen < ? AND (reminded IS NULL OR reminded < ?) AND COALESCE(blocked,0) = 0 AND COALESCE(rcount,0) < 5").bind(now - 86400000, now - 86400000).first();
   return { sent24: a ? a.n : 0, blocked: b ? b.n : 0, due: c ? c.n : 0 };
+}
+
+// --- Başlangıç paketi: ilk 24 saat, tek seferlik, indirimli (50 ⭐: çiftçi + ördek + nakit) ---
+export const STARTER_PRICE = 50;
+export const STARTER_HOURS = 24;
+export async function starterOffer(env, uid) {
+  await init(env);
+  const row = await env.DB.prepare("SELECT first FROM users WHERE uid = ?").bind(String(uid)).first();
+  if (!row) return null;
+  const left = row.first + STARTER_HOURS * 3600000 - Date.now();
+  if (left <= 0) return null;
+  const have = await listUnlocks(env, uid);
+  if (have.X) return null;
+  if ((await listPaid(env, uid)).length >= MAX_EXTRA) return null;
+  return { price: STARTER_PRICE, left };
+}
+export async function grantStarter(env, uid, charge) {
+  await recordPaid(env, uid, charge);
+  await recordUnlock(env, uid, "X", charge);
+}
+
+// --- Davet: davet edilene hediye + arkadaş oynadıkça davet edene pay ---
+export const REF_PCT = 0.05;
+export async function inviterOf(env, uid) {
+  await init(env);
+  const r = await env.DB.prepare("SELECT inviter FROM referrals WHERE invitee = ?").bind(String(uid)).first();
+  return r ? r.inviter : null;
+}
+export async function refEarned(env, uid) {
+  await init(env);
+  const r = await env.DB.prepare("SELECT COALESCE(SUM(earned),0) n FROM referrals WHERE inviter = ?").bind(String(uid)).first();
+  return r ? r.n : 0;
+}
+// Davet edilenin kazandığı (sunucunun kabul ettiği) altından %5'i davet edenin sunucu bakiyesine eklenir.
+async function creditInviter(env, invitee, acc) {
+  const ref = await env.DB.prepare("SELECT inviter, pend FROM referrals WHERE invitee = ?").bind(invitee).first();
+  if (!ref) return;
+  const g = await env.DB.prepare("SELECT 1 AS x FROM gold WHERE uid = ?").bind(ref.inviter).first();
+  const total = (ref.pend || 0) + acc * REF_PCT;
+  if (!g) { await env.DB.prepare("UPDATE referrals SET pend = ? WHERE invitee = ?").bind(total, invitee).run(); return; }
+  const whole = Math.floor(total);
+  await env.DB.prepare("UPDATE referrals SET pend = ?, earned = COALESCE(earned,0) + ? WHERE invitee = ?").bind(total - whole, whole, invitee).run();
+  if (whole > 0) await env.DB.prepare("UPDATE gold SET bal = bal + ? WHERE uid = ?").bind(whole, ref.inviter).run();
 }

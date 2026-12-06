@@ -1,4 +1,4 @@
-import { json, verifyInitData, listPaid, listUnlocks, firstSeen, getStars, recordReferral, countReferrals, botInfo, listWithdrawals, ackWithdrawals } from "../../src/lib/tg.js";
+import { json, verifyInitData, listPaid, listUnlocks, firstSeen, getStars, recordReferral, countReferrals, botInfo, listWithdrawals, ackWithdrawals, starterOffer, inviterOf, refEarned } from "../../src/lib/tg.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -14,5 +14,6 @@ export async function onRequest({ request, env }) {
   const [charges, unlocks, first, stars, refs, bot, wd] = await Promise.all([
     listPaid(env, user.id), listUnlocks(env, user.id), firstSeen(env, user.id, user.language_code), getStars(env, user.id), countReferrals(env, user.id), botInfo(env, new URL(request.url).origin), listWithdrawals(env, user.id),
   ]);
-  return json({ count: charges.length, charges, unlocks, firstSeen: first, stars, refs, bot: bot && bot.name, mainApp: !!(bot && bot.main), uid: user.id, wd, now: Date.now() });
+  const [starter, inviter, earned] = await Promise.all([starterOffer(env, user.id), inviterOf(env, user.id), refEarned(env, user.id)]);
+  return json({ starter, invited: !!inviter, refEarned: earned, count: charges.length, charges, unlocks, firstSeen: first, stars, refs, bot: bot && bot.name, mainApp: !!(bot && bot.main), uid: user.id, wd, now: Date.now() });
 }

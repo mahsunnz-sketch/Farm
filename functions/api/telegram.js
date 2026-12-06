@@ -1,6 +1,6 @@
 import {
   json, tgApi, listPaid, listUnlocks, recordPaid, recordUnlock, price, unlockAmount, safeEqual,
-  MAX_EXTRA, UNLOCK_ITEMS, EARLY, DEPOSITS, addStars, recordReferral, recordPayment,
+  MAX_EXTRA, UNLOCK_ITEMS, EARLY, DEPOSITS, addStars, recordReferral, recordPayment, starterOffer, grantStarter, STARTER_PRICE,
 } from "../../src/lib/tg.js";
 
 const WELCOME_TR = "🚜 Merhaba, Çiftçi\n\nBu çiftlikte tarlalar ve hayvanlar 7/24 çalışarak sana gerçek para kazandırır 💸\n\nGörevleri tamamla, arkadaşlarını davet et ve çiftliğini daha hızlı geliştir. Büyük ailemizin bir parçası ol.";
@@ -9,6 +9,8 @@ const WELCOME_TR = "🚜 Merhaba, Çiftçi\n\nBu çiftlikte tarlalar ve hayvanla
 function parsePayload(s) {
   let m = /^dep:(\d+):(\d+)$/.exec(s || "");
   if (m && DEPOSITS.includes(parseInt(m[1], 10))) return { kind: "dep", amount: parseInt(m[1], 10), uid: m[2] };
+  m = /^starter:(\d+)$/.exec(s || "");
+  if (m) return { kind: "starter", uid: m[1] };
   m = /^farmer:(\d+)$/.exec(s || "");
   if (m) return { kind: "farmer", uid: m[1] };
   m = /^unlock:([a-zA-Z]):(\d+)$/.exec(s || "");
@@ -25,7 +27,7 @@ export async function onRequest({ request, env }) {
   }
   let u;
   try { u = await request.json(); } catch { return json({ ok: true }); }
-  const expect = async (pl) => (pl && pl.kind === "dep" ? pl.amount : pl && pl.kind === "unlock" ? await unlockAmount(env, pl.uid, pl.item) : price(env));
+  const expect = async (pl) => (pl && pl.kind === "dep" ? pl.amount : pl && pl.kind === "starter" ? STARTER_PRICE : pl && pl.kind === "unlock" ? await unlockAmount(env, pl.uid, pl.item) : price(env));
 
   // 1) Ödeme öncesi onay (10 saniye içinde cevaplanmalı)
   if (u.pre_checkout_query) {
@@ -33,6 +35,7 @@ export async function onRequest({ request, env }) {
     const pl = parsePayload(q.invoice_payload);
     let ok = !!pl && String(q.from && q.from.id) === pl.uid && q.currency === "XTR" && q.total_amount === (await expect(pl));
     let msg = "Ödeme doğrulanamadı.";
+    if (ok && pl.kind === "starter" && !(await starterOffer(env, pl.uid))) { ok = false; msg = "Başlangıç paketi artık alınamıyor."; }
     if (ok && pl.kind === "farmer") {
       const paid = await listPaid(env, pl.uid);
       if (paid.length >= MAX_EXTRA) { ok = false; msg = "Tüm çiftçiler zaten alındı."; }
@@ -79,6 +82,7 @@ export async function onRequest({ request, env }) {
       try {
         await recordPayment(env, sp.telegram_payment_charge_id, pl.uid, pl.kind, pl.item || null, sp.total_amount);
         if (pl.kind === "dep") await addStars(env, pl.uid, pl.amount, sp.telegram_payment_charge_id);
+        else if (pl.kind === "starter") await grantStarter(env, pl.uid, sp.telegram_payment_charge_id);
         else if (pl.kind === "farmer") await recordPaid(env, pl.uid, sp.telegram_payment_charge_id);
         else {
           await recordUnlock(env, pl.uid, pl.item, sp.telegram_payment_charge_id);
@@ -90,6 +94,8 @@ export async function onRequest({ request, env }) {
       try {
         const text = pl.kind === "dep"
           ? `Teşekkürler! Bakiyene ${pl.amount} ⭐ eklendi 🎉`
+          : pl.kind === "starter"
+          ? "Teşekkürler! Başlangıç paketin geldi: yeni çiftçi, ördek ve nakit 🎁"
           : pl.kind === "farmer"
           ? "Teşekkürler! Yeni çiftçin tarlada işe başlıyor 🌾"
           : `Teşekkürler! ${UNLOCK_ITEMS[pl.item]} artık satın alınabilir 🎉`;

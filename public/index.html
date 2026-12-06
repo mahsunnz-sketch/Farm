@@ -159,7 +159,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
           <button class="mi" data-m="farm"><span class="ico" data-i="barn"></span><span class="t">Çiftlik</span></button>
           <button class="mi" data-m="quests" style="position:relative"><span class="ico" data-i="clip"></span><span class="t">Görevler</span><i class="dot" id="dotQ"></i></button>
           <button class="mi" data-m="friends"><span class="ico" data-i="people"></span><span class="t">Arkadaşlar</span></button>
-          <button class="mi" data-m="pay"><span class="ico" data-i="wallet"></span><span class="t">Ödeme</span></button>
+          <button class="mi" data-m="pay" style="position:relative"><span class="ico" data-i="wallet"></span><span class="t">Ödeme</span><i class="dot" id="dotP"></i></button>
           <button class="mi" data-m="games"><span class="ico" data-i="pad"></span><span class="t">Oyunlar</span></button>
         </div>
       </div>
@@ -964,7 +964,22 @@ var I18ROWS=[
 ['Sunucudaki altının yetmiyor.','Your server gold is not enough.'],
 ['Adres geçersiz.','Invalid address.'],
 ['Miktar geçersiz.','Invalid amount.'],
-['Gönderilemedi, tekrar dene.','Could not send, try again.']
+['Gönderilemedi, tekrar dene.','Could not send, try again.'],
+['Başlangıç paketin geldi: ördek ve nakit!','Your starter pack arrived: a duck and cash!'],
+['Davet hediyesi: 1 ördek!','Invite gift: 1 duck!'],
+['Telegram\'da çiftlik kuruyorum 🌾 Linkten girersen ikimize de hediye ördek 🦆','I\'m building a farm on Telegram 🌾 Join with my link and we both get a free duck 🦆'],
+['Başlangıç Paketi','Starter Pack'],
+['Yeni çiftçi + ördek + 250.000 nakit. Normal fiyatı 150 ⭐. Yalnızca ilk 24 saat, tek seferlik.','New farmer + duck + 250,000 cash. Regular price 150 ⭐. First 24 hours only, one time.'],
+['ile al','to buy'],
+['Kalan süre:','Time left:'],
+['Başlangıç paketi artık alınamıyor.','The starter pack is no longer available.'],
+['Ödeme alındı, paketin geliyor...','Payment received, your pack is on its way...'],
+['Ödeme alındı ama paket henüz görünmedi. Birazdan "Bakiyemi kontrol et"e dokun.','Payment received but the pack isn\'t visible yet. Tap "Check my balance" in a moment.'],
+['Tek dokunuşla yükle. 🔥 = en çok tercih edilen. Yüklediğin Yıldızlar oyundaki alımlarda otomatik kullanılır. Ödeme Telegram üzerinden güvenle yapılır.','Top up with one tap. 🔥 = most popular. The Stars you add are used automatically for in-game purchases. Payment is handled securely by Telegram.'],
+['Arkadaşın linkinle ilk kez oyuna girince ikiniz de 1 ördek kazanırsınız. 🦆','When your friend joins with your link for the first time, you both get 1 duck. 🦆'],
+['Arkadaşın kazandıkça sen de kazan','Earn as your friends earn'],
+['Davet ettiklerinin kazandığı altının %5\'i sana eklenir. Şimdiye kadar: ','5% of the gold your invited friends earn is added to yours. So far: '],
+['🎁 Başlangıç Paketi ·','🎁 Starter Pack ·']
 ];
 var LCODE={en:1,ru:2,id:3,az:4,ar:5,es:6,de:7,fr:8,pt:9};
 function i18nBuild(){
@@ -2510,7 +2525,7 @@ function refreshUI(){
       b.classList.toggle('off',(lock&&!canEarly)||G.coins<cs)}
   });
   $('bHire').style.filter=maxF?'grayscale(.7) brightness(.85)':'none';
-  var claimable=questList().some(function(q){return !G.q[q.id]&&q.cur>=q.goal});$('dotQ').classList.toggle('on',claimable||refAvail()>0);
+  var claimable=questList().some(function(q){return !G.q[q.id]&&q.cur>=q.goal});$('dotQ').classList.toggle('on',claimable||refAvail()>0);$('dotP').classList.toggle('on',starterLeft()>0);
 }
 
 /* ---------- eylemler ---------- */
@@ -2663,12 +2678,16 @@ function renderModal(){
     h=head('Ödeme');
     h+='<div class="seg"><button class="btn '+(payTab==='in'?'gold':'blue')+'" data-ptab="in">Ödeme yap</button><button class="btn '+(payTab==='out'?'gold':'blue')+'" data-ptab="out">Ödeme al</button></div>';
     if(payTab==='in'){
+      if(starterLeft()>0&&TGW&&TGW.openInvoice){
+        h+='<div class="item" style="border:2px solid #ffcf4a;background:rgba(255,207,74,.15)"><div class="tx"><b>🎁 '+L('Başlangıç Paketi')+' · '+SRV.starter.price+' ⭐</b><small>'+L('Yeni çiftçi + ördek + 250.000 nakit. Normal fiyatı 150 ⭐. Yalnızca ilk 24 saat, tek seferlik.')+'</small><small id="stLeft" style="color:#ffd35a">'+L('Kalan süre:')+' '+fmtLeft(starterLeft())+'</small></div></div>';
+        h+='<button class="btn gold" data-star="starter" style="height:48px;font-size:20px">🎁 ⭐ '+SRV.starter.price+' · '+L('Başlangıç Paketi')+'</button>';
+      }
       h+='<div class="item"><div class="tx"><b>Bakiyen: '+fmtN(SRV.stars||0)+' ⭐</b><small>Yüklediğin Yıldızlar oyundaki Yıldızlı alımlarda otomatik kullanılır.</small></div></div>';
       if(TGW&&TGW.openInvoice){
-        h+='<div class="seg" style="flex-wrap:wrap">'+DEPS.map(function(a){return '<button class="btn gold" data-dep="'+a+'" style="flex:1 1 30%;height:44px;font-size:18px">⭐ '+a+'</button>'}).join('')+'</div>';
+        h+='<div class="seg" style="flex-wrap:wrap">'+DEPS.map(function(a){return '<button class="btn gold" data-dep="'+a+'" style="flex:1 1 30%;height:44px;font-size:18px">⭐ '+a+(a===300?' 🔥':'')+'</button>'}).join('')+'</div>';
         h+='<div class="hst" id="hSt" style="color:#f6e3b8"></div>';
         h+='<button class="btn blue" data-star="check" style="height:40px;font-size:16px">Bakiyemi kontrol et</button>';
-        h+='<div class="note">Ödeme Telegram üzerinden güvenle yapılır.</div>';
+        h+='<div class="note">Tek dokunuşla yükle. 🔥 = en çok tercih edilen. Yüklediğin Yıldızlar oyundaki alımlarda otomatik kullanılır. Ödeme Telegram üzerinden güvenle yapılır.</div>';
       }else h+='<div class="note" style="font-size:16px;padding:8px 4px">Yıldız yükleme yalnızca Telegram içinde yapılır. Oyunu botun bağlantısından aç.</div>';
     }else{
       var left=Math.max(0,31-dayNum());
@@ -2701,7 +2720,8 @@ function renderModal(){
         h+='<div class="note" style="word-break:break-all;font-size:13px">'+lk+'</div>';
         h+='<div class="seg"><button class="btn gold" data-share="copy" style="font-size:15px">Kopyala</button><button class="btn blue" data-share="tg" style="font-size:15px">Telegram</button><button class="btn blue" data-share="wa" style="font-size:15px">WhatsApp</button></div>';
         h+='<button class="btn blue" data-share="any" style="height:42px;font-size:16px">Diğer (TikTok vb.)</button>';
-        h+='<div class="note">Arkadaşın linkinle ilk kez oyuna girince 1 ördek kazanırsın.</div>';
+        h+='<div class="note">Arkadaşın linkinle ilk kez oyuna girince ikiniz de 1 ördek kazanırsınız. 🦆</div>';
+        h+='<div class="item"><div class="tx"><b>Arkadaşın kazandıkça sen de kazan</b><small>'+L('Davet ettiklerinin kazandığı altının %5\'i sana eklenir. Şimdiye kadar: ')+fmtN(SRV.refEarned||0)+'</small></div></div>';
       }else h+='<div class="note" style="font-size:16px;padding:8px 4px">Davet linki yalnızca Telegram içinde çalışır. Oyunu botun bağlantısından aç.</div>';
     }else{
     var info={friends:['Arkadaşlar','Arkadaşlarının çiftliklerini ziyaret etme özelliği çok yakında.'],games:['Oyunlar','Yeni mini oyunlar çok yakında.']}[n];
@@ -2733,6 +2753,7 @@ function goldSync(){
   }).catch(function(){goldBusy=false});
 }
 setInterval(function(){goldSync()},30000);
+setInterval(function(){var e=$('stLeft');if(e&&modalOpen==='pay'){var l=starterLeft();if(l<=0){renderModal();return}e.textContent=L('Kalan süre:')+' '+fmtLeft(l)}},1000);
 function starSync(){
   if(!TGW||!TGW.initData)return Promise.resolve(0);
   var sp='';try{sp=(TGW.initDataUnsafe&&TGW.initDataUnsafe.start_param)||''}catch(e){}
@@ -2740,13 +2761,29 @@ function starSync(){
     if(r.status!==200)return 0;
     if(r.j.firstSeen){SRV.first=r.j.firstSeen;SRV.now=r.j.now;SRV.at=Date.now()}
     SRV.wd=r.j.wd||[];
-    SRV.unl=r.j.unlocks||{};SRV.stars=r.j.stars||0;SRV.refs=r.j.refs||0;SRV.bot=r.j.bot||'';SRV.main=!!r.j.mainApp;SRV.uid=r.j.uid||0;
-    var a=starApply(r.j.charges);refreshUI();goldSync();return a}).catch(function(){return 0});
+    SRV.unl=r.j.unlocks||{};SRV.stars=r.j.stars||0;SRV.starter=r.j.starter?{price:r.j.starter.price,left:r.j.starter.left,at:Date.now()}:null;SRV.invited=!!r.j.invited;SRV.refEarned=r.j.refEarned||0;SRV.refs=r.j.refs||0;SRV.bot=r.j.bot||'';SRV.main=!!r.j.mainApp;SRV.uid=r.j.uid||0;
+    var a=starApply(r.j.charges);giftsApply();refreshUI();goldSync();return a}).catch(function(){return 0});
 }
 function errTag(r){try{return ' (hata '+r.status+': '+((r.j&&(r.j.error+(r.j.detail?' - '+r.j.detail:'')))||'yanıt yok')+')'}catch(e){return ''}}
+function starterLeft(){return SRV.starter?Math.max(0,SRV.starter.left-(Date.now()-SRV.starter.at)):0}
+function fmtLeft(ms){var t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sc=t%60;return(h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(sc<10?'0':'')+sc}
+function giveDuck(){
+  var d=DEF.d,n=cnt('d');if(n>=d.max)return false;
+  G.an.d=n+1;syncAnimals();SND.fanfare();
+  var an=animals.filter(function(a){return a.k==='d'&&a.i===n})[0]||animals.filter(function(a){return a.k==='d'}).pop();
+  if(an){burst(an.x,an.y-10,18,['#ffe27a','#fff','#ff9ec0'],70);an.dance=7.4;an.dnc=0;SND.party()}
+  return true;
+}
+// Başlangıç paketi (satın alındıysa) ve davet hediyesi (davetle gelen oyuncu) bir kez verilir
+function giftsApply(){
+  var any=false;
+  if(SRV.unl&&SRV.unl.X&&!G.starterDone){G.starterDone=1;G.cash+=250000;if(!giveDuck())G.cash+=100000;toast(L('Başlangıç paketin geldi: ördek ve nakit!'));any=true}
+  if(SRV.invited&&!G.inviteGift){if(giveDuck()){G.inviteGift=1;toast(L('Davet hediyesi: 1 ördek!'));any=true}}
+  if(any){save();refreshUI();if(modalOpen)renderModal()}
+}
 function refAvail(){return Math.max(0,(SRV.refs||0)-(G.refClaimed||0))}
 function refLink(){return(SRV.bot&&SRV.uid)?'https://t.me/'+SRV.bot+(SRV.main?'?startapp=ref_':'?start=ref_')+SRV.uid:''}
-function refText(){return L('Çiftlik Vadisi\'ni birlikte oynayalım! 🌾 Benim linkimle gir:')}
+function refText(){return L('Telegram\'da çiftlik kuruyorum 🌾 Linkten girersen ikimize de hediye ördek 🦆')}
 function shareRef(how){
   var link=refLink();if(!link)return;var txt=refText();
   if(how==='copy'){hCopy(null,link);return}
@@ -2779,6 +2816,20 @@ function starDeposit(amt){
     TGW.openInvoice(r.j.link,function(st){
       if(st==='paid'){hMsg('Ödeme alındı...',true);var n=0;
         (function poll(){starSync().then(function(){if((SRV.stars||0)>before){done();renderModal();hMsg('Bakiyene eklendi: +'+amt+' ⭐',true);SND.fanfare()}else if(++n>=10){done();hMsg('Ödeme alındı ama henüz görünmedi. Biraz sonra tekrar dene.',false)}else setTimeout(poll,1500)})})();
+      }else{done();hMsg(st==='cancelled'?'Ödeme iptal edildi.':st==='failed'?'Ödeme başarısız oldu.':'Ödeme bekleniyor...',st==='pending')}
+    });
+  }).catch(function(){done();hMsg('Bağlantı hatası. İnternetini kontrol et.',false)});
+}
+function starStarter(){
+  if(starBusy)return;starBusy=true;hMsg('Ödeme ekranı hazırlanıyor...',true);
+  function done(){starBusy=false}
+  starPost('/api/invoice',{initData:TGW.initData,item:'S0'}).then(function(r){
+    if(r.status===409){done();hMsg('Başlangıç paketi artık alınamıyor.',false);starSync().then(function(){if(modalOpen==='pay')renderModal()});return}
+    if(r.status!==200||!r.j||!(r.j.link||r.j.paid)){done();hMsg('Satın alma şu an kullanılamıyor. Biraz sonra tekrar dene.'+errTag(r),false);SND.err();return}
+    openInv(r,function(st){
+      if(st==='paid'){
+        hMsg('Ödeme alındı, paketin geliyor...',true);var n=0;
+        (function poll(){starSync().then(function(){if((SRV.unl&&SRV.unl.X)||++n>=10){done();if(modalOpen==='pay')renderModal();if(!(SRV.unl&&SRV.unl.X))hMsg('Ödeme alındı ama paket henüz görünmedi. Birazdan "Bakiyemi kontrol et"e dokun.',false)}else setTimeout(poll,1500)})})();
       }else{done();hMsg(st==='cancelled'?'Ödeme iptal edildi.':st==='failed'?'Ödeme başarısız oldu.':'Ödeme bekleniyor...',st==='pending')}
     });
   }).catch(function(){done();hMsg('Bağlantı hatası. İnternetini kontrol et.',false)});
@@ -2854,6 +2905,7 @@ $('panel').addEventListener('click',function(ev){
   if(t.dataset.ptab){payTab=t.dataset.ptab;renderModal();return}
   if(t.dataset.dep){starDeposit(parseInt(t.dataset.dep,10));return}
   if(t.dataset.star==='buy'){starBuy();return}
+  if(t.dataset.star==='starter'){starStarter();return}
   if(t.dataset.star==='check'){hMsg('Kontrol ediliyor...',true);starSync().then(function(a){if(modalOpen==='pay'){renderModal();hMsg('Bakiyen: '+fmtN(SRV.stars||0)+' ⭐',true)}else if(!a)hMsg('Yeni ödeme bulunamadı.',false)});return}
   if(t.dataset.wd){
     var amt=parseInt(String($('wdAmt').value).replace(/\D/g,''),10)||0,ad=String($('wdAddr').value).trim();wdAmt=amt?String(amt):'';wdAddr=ad;
