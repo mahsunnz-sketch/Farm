@@ -175,12 +175,7 @@ export async function recordReferral(env, inviter, invitee) {
   if (await userExists(env, invitee)) return false;
   const r = await env.DB.prepare("INSERT OR IGNORE INTO referrals (invitee, inviter, at) VALUES (?, ?, ?)")
     .bind(invitee, inviter, Date.now()).run();
-  const done = !!(r.meta && r.meta.changes);
-  if (done && st === "rejected") {
-    const w = await env.DB.prepare("SELECT uid, gold FROM withdrawals WHERE id = ?").bind(id).first();
-    if (w) await env.DB.prepare("UPDATE gold SET bal = bal + ? WHERE uid = ?").bind(w.gold, w.uid).run();
-  }
-  return done;
+  return !!(r.meta && r.meta.changes);
 }
 export async function countReferrals(env, uid) {
   await init(env);
@@ -313,7 +308,13 @@ export async function decideWithdrawal(env, id, action, txid) {
   }
   const r = await env.DB.prepare("UPDATE withdrawals SET status = ?, decided = ?, txid = ? WHERE id = ? AND status = 'pending'")
     .bind(st, Date.now(), String(txid || "").slice(0, 120) || null, id).run();
-  return !!(r.meta && r.meta.changes);
+  const done = !!(r.meta && r.meta.changes);
+  if (done && st === "rejected") {
+    // Reddedilen talebin altını sunucu bakiyesine iade et
+    const w = await env.DB.prepare("SELECT uid, gold FROM withdrawals WHERE id = ?").bind(id).first();
+    if (w) await env.DB.prepare("UPDATE gold SET bal = bal + ? WHERE uid = ?").bind(w.gold, w.uid).run();
+  }
+  return done;
 }
 
 // --- Sunucu altın kasası: asıl bakiye burada, telefondaki rakam sadece kopya ---
