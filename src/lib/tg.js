@@ -10,9 +10,14 @@ export function price(env) {
 }
 
 export const EARLY = { Z: "z", E: "e", O: "o", T: "t" }; // erken açılış (gün şartını atlar)
+// Ek hayvan adetleri (2., 3., 4. ...): her biri Yıldızla. Anahtar: "+<hayvan><adet>", örn. "+c2".
+export const EX_PRICE = { c: 100, d: 100, s: 100, p: 100, w: 100, z: 150, e: 150, o: 150, t: 150 };
+export const EX_MAX = { c: 5, d: 4, s: 3, p: 3, w: 3, z: 4, e: 4, o: 4, t: 4 };
+export function isExtra(item) { const m = /^\+([cdspwzeot])([2-9])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]]; }
 export function unlockPrice(item) { return UNLOCK_PRICE[item] || 100; }
 // Erken açılış: 200 Yıldız; normal 150 Yıldızı daha önce ödediyse sadece 50 fark.
 export async function unlockAmount(env, uid, item) {
+  if (isExtra(item)) return EX_PRICE[item[1]];
   if (EARLY[item]) {
     const have = await listUnlocks(env, uid);
     return have[EARLY[item]] ? 50 : 200;
@@ -365,7 +370,7 @@ export async function poolStatus(env) {
 }
 
 // Yabancı oyunculara ödeme ekranı ve teşekkür mesajları kendi dilinde (tr dışı: ru, hi, diğerleri İngilizce)
-const ANI = { s: ["Koyun","Sheep","Овца","भेड़"], p: ["Kovan","Beehive","Улей","मधुमक्खी का छत्ता"], w: ["İnek","Cow","Корова","गाय"], z: ["Domuz","Pig","Свинья","सूअर"], e: ["Keçi","Goat","Коза","बकरी"], o: ["Kaz","Goose","Гусь","हंस"], t: ["Hindi","Turkey","Индейка","टर्की"] };
+const ANI = { c: ["Tavuk","Chicken","Курица","मुर्गी"], d: ["Ördek","Duck","Утка","बत्तख"], s: ["Koyun","Sheep","Овца","भेड़"], p: ["Kovan","Beehive","Улей","मधुमक्खी का छत्ता"], w: ["İnek","Cow","Корова","गाय"], z: ["Domuz","Pig","Свинья","सूअर"], e: ["Keçi","Goat","Коза","बकरी"], o: ["Kaz","Goose","Гусь","हंस"], t: ["Hindi","Turkey","Индейка","टर्की"] };
 const LI = (lc) => { lc = String(lc || "tr").slice(0, 2).toLowerCase(); return lc === "tr" ? 0 : lc === "ru" ? 2 : lc === "hi" ? 3 : 1; };
 export function aniName(lc, k) { const a = ANI[String(k).toLowerCase()]; return a ? a[LI(lc)] : String(k); }
 const TXT = {
@@ -376,6 +381,8 @@ const TXT = {
   thxDep: [(n) => `Teşekkürler! Bakiyene ${n} ⭐ eklendi 🎉`, (n) => `Thank you! ${n} ⭐ added to your balance 🎉`, (n) => `Спасибо! На баланс добавлено ${n} ⭐ 🎉`, (n) => `धन्यवाद! आपके बैलेंस में ${n} ⭐ जुड़ गए 🎉`],
   thxStarter: [() => "Teşekkürler! Başlangıç paketin geldi: 1 ördek 🎁", () => "Thank you! Your starter pack arrived: 1 duck 🎁", () => "Спасибо! Твой стартовый набор пришёл: 1 утка 🎁", () => "धन्यवाद! आपका स्टार्टर पैक आ गया: 1 बत्तख 🎁"],
   thxFarmer: [() => "Teşekkürler! Yeni çiftçin tarlada işe başlıyor 🌾", () => "Thank you! Your new farmer is starting work in the field 🌾", () => "Спасибо! Твой новый фермер выходит на поле 🌾", () => "धन्यवाद! आपका नया किसान खेत में काम शुरू कर रहा है 🌾"],
+  thxExtra: [(a) => `Teşekkürler! Yeni ${a} geliyor 🎉`, (a) => `Thank you! Your new ${a} is on its way 🎉`, (a) => `Спасибо! Твоё новое животное уже в пути: ${a} 🎉`, (a) => `धन्यवाद! आपका नया ${a} आ रहा है 🎉`],
+  extra: [(a) => [`Ek ${a}`, `Çiftlik Vadisi: 1 adet ${a}`], (a) => [`Extra ${a}`, `Farm Valley: 1 more ${a}`], (a) => [`Ещё: ${a}`, `Ферма-долина: ещё одно животное — ${a}`], (a) => [`एक और ${a}`, `फ़ार्म वैली: 1 और ${a}`]],
   thxUnlock: [(a) => `Teşekkürler! ${a} artık satın alınabilir 🎉`, (a) => `Thank you! You can now buy ${a} 🎉`, (a) => `Спасибо! Теперь можно купить: ${a} 🎉`, (a) => `धन्यवाद! अब आप ${a} खरीद सकते हैं 🎉`],
 };
 export function tx(lc, key, ...a) { return TXT[key][LI(lc)](...a); }

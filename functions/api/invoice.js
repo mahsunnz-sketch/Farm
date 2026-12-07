@@ -1,4 +1,4 @@
-import { tx, aniName, json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
+import { isExtra, EX_PRICE, tx, aniName, json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -29,6 +29,13 @@ export async function onRequest({ request, env }) {
     if (paid.length >= MAX_EXTRA) return json({ error: "full", count: paid.length }, 409);
     [title, description] = tx(lc, "farmer");
     payload = `farmer:${user.id}`;
+  } else if (isExtra(item)) {
+    wallet = true;
+    const have = await listUnlocks(env, user.id);
+    if (have[item]) return json({ error: "owned" }, 409);
+    [title, description] = tx(lc, "extra", aniName(lc, item[1]));
+    payload = `unlock:${item}:${user.id}`;
+    amount = EX_PRICE[item[1]];
   } else if (Object.prototype.hasOwnProperty.call(UNLOCK_ITEMS, item)) {
     wallet = true;
     const have = await listUnlocks(env, user.id);

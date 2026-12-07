@@ -1,4 +1,4 @@
-import { tx, aniName,
+import { isExtra, tx, aniName,
   json, tgApi, listPaid, listUnlocks, recordPaid, recordUnlock, price, unlockAmount, safeEqual,
   MAX_EXTRA, UNLOCK_ITEMS, EARLY, DEPOSITS, addStars, recordReferral, recordPayment, starterOffer, grantStarter, STARTER_PRICE,
 } from "../../src/lib/tg.js";
@@ -13,8 +13,8 @@ function parsePayload(s) {
   if (m) return { kind: "starter", uid: m[1] };
   m = /^farmer:(\d+)$/.exec(s || "");
   if (m) return { kind: "farmer", uid: m[1] };
-  m = /^unlock:([a-zA-Z]):(\d+)$/.exec(s || "");
-  if (m && Object.prototype.hasOwnProperty.call(UNLOCK_ITEMS, m[1])) return { kind: "unlock", item: m[1], uid: m[2] };
+  m = /^unlock:(\+[a-z][2-9]|[a-zA-Z]):(\d+)$/.exec(s || "");
+  if (m && (isExtra(m[1]) || Object.prototype.hasOwnProperty.call(UNLOCK_ITEMS, m[1]))) return { kind: "unlock", item: m[1], uid: m[2] };
   return null;
 }
 
@@ -96,7 +96,7 @@ export async function onRequest({ request, env }) {
         const text = pl.kind === "dep" ? tx(lcc, "thxDep", pl.amount)
           : pl.kind === "starter" ? tx(lcc, "thxStarter")
           : pl.kind === "farmer" ? tx(lcc, "thxFarmer")
-          : tx(lcc, "thxUnlock", aniName(lcc, pl.item));
+          : isExtra(pl.item) ? tx(lcc, "thxExtra", aniName(lcc, pl.item[1])) : tx(lcc, "thxUnlock", aniName(lcc, pl.item));
         await tgApi(env, "sendMessage", { chat_id: u.message.chat.id, text });
       } catch {}
     }
