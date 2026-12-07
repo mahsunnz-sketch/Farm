@@ -2754,7 +2754,8 @@ function renderModal(){
 }
 var EX_COST={c:100,d:100,s:100,p:100,w:100,z:150,e:150,o:150,t:150};
 function exInit(){if(!G.exInit){G.exInit=1;G.exOK={};ANI.forEach(function(d){G.exOK[d.k]=cnt(d.k)})}}
-function exNeedPay(k){exInit();var n=cnt(k);return n>=1&&n>=Math.max(1,G.exOK[k]||0)}
+var EX_FREE={c:3};
+function exNeedPay(k){exInit();var n=cnt(k);return n>=(EX_FREE[k]||1)&&n>=Math.max(EX_FREE[k]||1,G.exOK[k]||0)}
 var UNLOCK_DAY={c:1,d:2,s:3,p:3,w:3,z:45,e:60,o:75,t:90},STAR_ITEM={s:1,p:1,w:1,z:1,e:1,o:1,t:1},STAR_COST={s:100,p:100,w:100,z:150,e:150,o:150,t:150},SRV={first:0,now:0,at:0,unl:{},stars:0,refs:0,bot:'',main:false,uid:0};
 if(!G.t0)G.t0=Date.now();
 function dayNum(){var base=SRV.first||G.t0||Date.now(),nowMs=SRV.first?SRV.now+(Date.now()-SRV.at):Date.now();return Math.max(1,Math.floor((nowMs-base)/86400000)+1)}

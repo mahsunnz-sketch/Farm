@@ -13,7 +13,8 @@ export const EARLY = { Z: "z", E: "e", O: "o", T: "t" }; // erken açılış (g�
 // Ek hayvan adetleri (2., 3., 4. ...): her biri Yıldızla. Anahtar: "+<hayvan><adet>", örn. "+c2".
 export const EX_PRICE = { c: 100, d: 100, s: 100, p: 100, w: 100, z: 150, e: 150, o: 150, t: 150 };
 export const EX_MAX = { c: 5, d: 4, s: 3, p: 3, w: 3, z: 4, e: 4, o: 4, t: 4 };
-export function isExtra(item) { const m = /^\+([cdspwzeot])([2-9])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]]; }
+export const EX_MIN = { c: 4 }; // tavukta 2. ve 3. adet altınla; ücretli 4. adetten başlar
+export function isExtra(item) { const m = /^\+([cdspwzeot])([2-9])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]] && +m[2] >= (EX_MIN[m[1]] || 2); }
 export function unlockPrice(item) { return UNLOCK_PRICE[item] || 100; }
 // Erken açılış: 200 Yıldız; normal 150 Yıldızı daha önce ödediyse sadece 50 fark.
 export async function unlockAmount(env, uid, item) {
