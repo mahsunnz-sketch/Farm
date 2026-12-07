@@ -375,6 +375,7 @@ const REMIND = {
   es: ["🌾 ¡Llevas 24 horas sin visitar tu granja!\n\nTu cosecha te espera. Véndela ahora en el mercado, gana oro y haz crecer tu granja 🚜💰", "🌾 Ir a la granja"],
   de: ["🌾 Du warst seit 24 Stunden nicht auf deiner Farm!\n\nDeine Ernte wartet. Verkaufe sie jetzt auf dem Markt, verdiene Gold und baue deine Farm aus 🚜💰", "🌾 Zur Farm"],
   fr: ["🌾 Tu n'as pas visité ta ferme depuis 24 heures !\n\nTa récolte t'attend. Vends-la au marché, gagne de l'or et fais grandir ta ferme 🚜💰", "🌾 Aller à la ferme"],
+  hi: ["🌾 आपने 24 घंटे से अपने खेत का चक्कर नहीं लगाया!\n\nआपकी फसल इंतज़ार कर रही है। अभी बाज़ार में बेचें, सोना कमाएँ और अपना खेत बढ़ाएँ 🚜💰", "🌾 खेत पर जाएँ"],
   pt: ["🌾 Você não visita sua fazenda há 24 horas!\n\nSua colheita está esperando. Venda no mercado agora, ganhe ouro e faça sua fazenda crescer 🚜💰", "🌾 Ir à fazenda"],
 };
 export const SITE = "https://goosefarms.mahsunn-z.workers.dev";

@@ -56,7 +56,7 @@ export async function onRequest({ request, env }) {
   if (sm && u.message.from) {
     if (sm[1]) { try { await recordReferral(env, sm[1], u.message.from.id); } catch {} }
     const lc = String(u.message.from.language_code || "tr").slice(0, 2);
-    const T = { tr: ["Çiftlik Vadisi'ne hoş geldin! 🌾", "🌾 Oyna"], en: ["Welcome to Farm Valley! 🌾", "🌾 Play"], ru: ["Добро пожаловать в Ферму-долину! 🌾", "🌾 Играть"], id: ["Selamat datang di Lembah Peternakan! 🌾", "🌾 Main"], az: ["Çiftlik Vadisinə xoş gəldin! 🌾", "🌾 Oyna"], ar: ["مرحبًا بك في وادي المزرعة! 🌾", "🌾 العب"], es: ["¡Bienvenido a Valle Granja! 🌾", "🌾 Jugar"], de: ["Willkommen im Farmtal! 🌾", "🌾 Spielen"], fr: ["Bienvenue dans la Vallée de la ferme ! 🌾", "🌾 Jouer"], pt: ["Bem-vindo ao Vale da Fazenda! 🌾", "🌾 Jogar"] };
+    const T = { tr: ["Çiftlik Vadisi'ne hoş geldin! 🌾", "🌾 Oyna"], en: ["Welcome to Farm Valley! 🌾", "🌾 Play"], ru: ["Добро пожаловать в Ферму-долину! 🌾", "🌾 Играть"], id: ["Selamat datang di Lembah Peternakan! 🌾", "🌾 Main"], az: ["Çiftlik Vadisinə xoş gəldin! 🌾", "🌾 Oyna"], ar: ["مرحبًا بك في وادي المزرعة! 🌾", "🌾 العب"], es: ["¡Bienvenido a Valle Granja! 🌾", "🌾 Jugar"], de: ["Willkommen im Farmtal! 🌾", "🌾 Spielen"], fr: ["Bienvenue dans la Vallée de la ferme ! 🌾", "🌾 Jouer"], pt: ["Bem-vindo ao Vale da Fazenda! 🌾", "🌾 Jogar"], hi: ["फ़ार्म वैली में आपका स्वागत है! 🌾", "🌾 खेलें"] };
     const t = T[lc] || T.en;
     const origin = new URL(request.url).origin;
     const markup = { inline_keyboard: [[{ text: t[1], web_app: { url: origin } }]] };
