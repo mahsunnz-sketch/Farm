@@ -370,11 +370,11 @@ const LI = (lc) => { lc = String(lc || "tr").slice(0, 2).toLowerCase(); return l
 export function aniName(lc, k) { const a = ANI[String(k).toLowerCase()]; return a ? a[LI(lc)] : String(k); }
 const TXT = {
   dep: [(n) => [`${n} Yıldız yükle`, `Çiftlik Vadisi: oyun bakiyene ${n} Yıldız`], (n) => [`Add ${n} Stars`, `Farm Valley: ${n} Stars to your game balance`], (n) => [`Пополнить на ${n} звёзд`, `Ферма-долина: ${n} звёзд на игровой баланс`], (n) => [`${n} स्टार्स जोड़ें`, `फ़ार्म वैली: आपके गेम बैलेंस में ${n} स्टार्स`]],
-  starter: [() => ["Başlangıç Paketi", "Çiftlik Vadisi: yeni çiftçi + ördek + nakit (ilk gün, tek seferlik)"], () => ["Starter Pack", "Farm Valley: new farmer + duck + cash (first day, one time)"], () => ["Стартовый набор", "Ферма-долина: новый фермер + утка + монеты (первый день, один раз)"], () => ["स्टार्टर पैक", "फ़ार्म वैली: नया किसान + बत्तख + कैश (पहला दिन, एक बार)"]],
+  starter: [() => ["Başlangıç Paketi", "Çiftlik Vadisi: 1 ördek (ilk gün, tek seferlik)"], () => ["Starter Pack", "Farm Valley: 1 duck (first day, one time)"], () => ["Стартовый набор", "Ферма-долина: 1 утка (первый день, один раз)"], () => ["स्टार्टर पैक", "फ़ार्म वैली: 1 बत्तख (पहला दिन, एक बार)"]],
   farmer: [() => ["Yeni çiftçi", "Çiftlik Vadisi: tarlada çalışacak yeni bir çiftçi"], () => ["New farmer", "Farm Valley: a new farmer to work your field"], () => ["Новый фермер", "Ферма-долина: новый фермер для твоего поля"], () => ["नया किसान", "फ़ार्म वैली: आपके खेत पर काम करने वाला नया किसान"]],
   unlock: [(a, e) => [e ? `${a} erken açılış` : `${a} kilidi`, `Çiftlik Vadisi: ${a} satın alma hakkı`], (a, e) => [e ? `${a} early unlock` : `${a} unlock`, `Farm Valley: the right to buy ${a}`], (a, e) => [e ? `${a}: ранний доступ` : `${a}: открытие`, `Ферма-долина: право купить: ${a}`], (a, e) => [e ? `${a} जल्दी अनलॉक` : `${a} अनलॉक`, `फ़ार्म वैली: ${a} खरीदने का अधिकार`]],
   thxDep: [(n) => `Teşekkürler! Bakiyene ${n} ⭐ eklendi 🎉`, (n) => `Thank you! ${n} ⭐ added to your balance 🎉`, (n) => `Спасибо! На баланс добавлено ${n} ⭐ 🎉`, (n) => `धन्यवाद! आपके बैलेंस में ${n} ⭐ जुड़ गए 🎉`],
-  thxStarter: [() => "Teşekkürler! Başlangıç paketin geldi: yeni çiftçi, ördek ve nakit 🎁", () => "Thank you! Your starter pack arrived: new farmer, duck and cash 🎁", () => "Спасибо! Твой стартовый набор пришёл: новый фермер, утка и монеты 🎁", () => "धन्यवाद! आपका स्टार्टर पैक आ गया: नया किसान, बत्तख और कैश 🎁"],
+  thxStarter: [() => "Teşekkürler! Başlangıç paketin geldi: 1 ördek 🎁", () => "Thank you! Your starter pack arrived: 1 duck 🎁", () => "Спасибо! Твой стартовый набор пришёл: 1 утка 🎁", () => "धन्यवाद! आपका स्टार्टर पैक आ गया: 1 बत्तख 🎁"],
   thxFarmer: [() => "Teşekkürler! Yeni çiftçin tarlada işe başlıyor 🌾", () => "Thank you! Your new farmer is starting work in the field 🌾", () => "Спасибо! Твой новый фермер выходит на поле 🌾", () => "धन्यवाद! आपका नया किसान खेत में काम शुरू कर रहा है 🌾"],
   thxUnlock: [(a) => `Teşekkürler! ${a} artık satın alınabilir 🎉`, (a) => `Thank you! You can now buy ${a} 🎉`, (a) => `Спасибо! Теперь можно купить: ${a} 🎉`, (a) => `धन्यवाद! अब आप ${a} खरीद सकते हैं 🎉`],
 };
@@ -440,11 +440,9 @@ export async function starterOffer(env, uid) {
   if (left <= 0) return null;
   const have = await listUnlocks(env, uid);
   if (have.X) return null;
-  if ((await listPaid(env, uid)).length >= MAX_EXTRA) return null;
   return { price: STARTER_PRICE, left };
 }
 export async function grantStarter(env, uid, charge) {
-  await recordPaid(env, uid, charge);
   await recordUnlock(env, uid, "X", charge);
 }
 
