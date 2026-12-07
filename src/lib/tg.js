@@ -364,6 +364,22 @@ export async function poolStatus(env) {
   return { stars, net, pool, committed, available: Math.max(0, pool - committed) };
 }
 
+// Yabancı oyunculara ödeme ekranı ve teşekkür mesajları kendi dilinde (tr dışı: ru, hi, diğerleri İngilizce)
+const ANI = { s: ["Koyun","Sheep","Овца","भेड़"], p: ["Kovan","Beehive","Улей","मधुमक्खी का छत्ता"], w: ["İnek","Cow","Корова","गाय"], z: ["Domuz","Pig","Свинья","सूअर"], e: ["Keçi","Goat","Коза","बकरी"], o: ["Kaz","Goose","Гусь","हंस"], t: ["Hindi","Turkey","Индейка","टर्की"] };
+const LI = (lc) => { lc = String(lc || "tr").slice(0, 2).toLowerCase(); return lc === "tr" ? 0 : lc === "ru" ? 2 : lc === "hi" ? 3 : 1; };
+export function aniName(lc, k) { const a = ANI[String(k).toLowerCase()]; return a ? a[LI(lc)] : String(k); }
+const TXT = {
+  dep: [(n) => [`${n} Yıldız yükle`, `Çiftlik Vadisi: oyun bakiyene ${n} Yıldız`], (n) => [`Add ${n} Stars`, `Farm Valley: ${n} Stars to your game balance`], (n) => [`Пополнить на ${n} звёзд`, `Ферма-долина: ${n} звёзд на игровой баланс`], (n) => [`${n} स्टार्स जोड़ें`, `फ़ार्म वैली: आपके गेम बैलेंस में ${n} स्टार्स`]],
+  starter: [() => ["Başlangıç Paketi", "Çiftlik Vadisi: yeni çiftçi + ördek + nakit (ilk gün, tek seferlik)"], () => ["Starter Pack", "Farm Valley: new farmer + duck + cash (first day, one time)"], () => ["Стартовый набор", "Ферма-долина: новый фермер + утка + монеты (первый день, один раз)"], () => ["स्टार्टर पैक", "फ़ार्म वैली: नया किसान + बत्तख + कैश (पहला दिन, एक बार)"]],
+  farmer: [() => ["Yeni çiftçi", "Çiftlik Vadisi: tarlada çalışacak yeni bir çiftçi"], () => ["New farmer", "Farm Valley: a new farmer to work your field"], () => ["Новый фермер", "Ферма-долина: новый фермер для твоего поля"], () => ["नया किसान", "फ़ार्म वैली: आपके खेत पर काम करने वाला नया किसान"]],
+  unlock: [(a, e) => [e ? `${a} erken açılış` : `${a} kilidi`, `Çiftlik Vadisi: ${a} satın alma hakkı`], (a, e) => [e ? `${a} early unlock` : `${a} unlock`, `Farm Valley: the right to buy ${a}`], (a, e) => [e ? `${a}: ранний доступ` : `${a}: открытие`, `Ферма-долина: право купить: ${a}`], (a, e) => [e ? `${a} जल्दी अनलॉक` : `${a} अनलॉक`, `फ़ार्म वैली: ${a} खरीदने का अधिकार`]],
+  thxDep: [(n) => `Teşekkürler! Bakiyene ${n} ⭐ eklendi 🎉`, (n) => `Thank you! ${n} ⭐ added to your balance 🎉`, (n) => `Спасибо! На баланс добавлено ${n} ⭐ 🎉`, (n) => `धन्यवाद! आपके बैलेंस में ${n} ⭐ जुड़ गए 🎉`],
+  thxStarter: [() => "Teşekkürler! Başlangıç paketin geldi: yeni çiftçi, ördek ve nakit 🎁", () => "Thank you! Your starter pack arrived: new farmer, duck and cash 🎁", () => "Спасибо! Твой стартовый набор пришёл: новый фермер, утка и монеты 🎁", () => "धन्यवाद! आपका स्टार्टर पैक आ गया: नया किसान, बत्तख और कैश 🎁"],
+  thxFarmer: [() => "Teşekkürler! Yeni çiftçin tarlada işe başlıyor 🌾", () => "Thank you! Your new farmer is starting work in the field 🌾", () => "Спасибо! Твой новый фермер выходит на поле 🌾", () => "धन्यवाद! आपका नया किसान खेत में काम शुरू कर रहा है 🌾"],
+  thxUnlock: [(a) => `Teşekkürler! ${a} artık satın alınabilir 🎉`, (a) => `Thank you! You can now buy ${a} 🎉`, (a) => `Спасибо! Теперь можно купить: ${a} 🎉`, (a) => `धन्यवाद! अब आप ${a} खरीद सकते हैं 🎉`],
+};
+export function tx(lc, key, ...a) { return TXT[key][LI(lc)](...a); }
+
 // --- 24 saat girmeyen oyunculara hatırlatma (bot mesajı + fotoğraf + Oyna düğmesi) ---
 const REMIND = {
   tr: ["🌾 24 saattir çiftliğini ziyaret etmedin!\n\nHasat ettiklerin seni bekliyor. Şimdi markette sat, altın kazan ve çiftliğini büyüt 🚜💰", "🌾 Çiftliğe git"],
@@ -375,6 +391,7 @@ const REMIND = {
   es: ["🌾 ¡Llevas 24 horas sin visitar tu granja!\n\nTu cosecha te espera. Véndela ahora en el mercado, gana oro y haz crecer tu granja 🚜💰", "🌾 Ir a la granja"],
   de: ["🌾 Du warst seit 24 Stunden nicht auf deiner Farm!\n\nDeine Ernte wartet. Verkaufe sie jetzt auf dem Markt, verdiene Gold und baue deine Farm aus 🚜💰", "🌾 Zur Farm"],
   fr: ["🌾 Tu n'as pas visité ta ferme depuis 24 heures !\n\nTa récolte t'attend. Vends-la au marché, gagne de l'or et fais grandir ta ferme 🚜💰", "🌾 Aller à la ferme"],
+  hi: ["🌾 आपने 24 घंटे से अपने खेत का चक्कर नहीं लगाया!\n\nआपकी फसल इंतज़ार कर रही है। अभी बाज़ार में बेचें, सोना कमाएँ और अपना खेत बढ़ाएँ 🚜💰", "🌾 खेत पर जाएँ"],
   pt: ["🌾 Você não visita sua fazenda há 24 horas!\n\nSua colheita está esperando. Venda no mercado agora, ganhe ouro e faça sua fazenda crescer 🚜💰", "🌾 Ir à fazenda"],
 };
 export const SITE = "https://goosefarms.mahsunn-z.workers.dev";

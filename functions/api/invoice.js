@@ -1,4 +1,4 @@
-import { json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
+import { tx, aniName, json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -8,35 +8,32 @@ export async function onRequest({ request, env }) {
   const user = await verifyInitData(body && body.initData, env.BOT_TOKEN);
   if (!user) return json({ error: "unauthorized" }, 401);
 
+  const lc = user.language_code || "tr";
   const item = body.item || "farmer";
   let title, description, payload, amount = price(env), wallet = false;
   const dep = /^D(\d+)$/.exec(item);
   if (dep) {
     amount = parseInt(dep[1], 10);
     if (!DEPOSITS.includes(amount)) return json({ error: "bad_item" }, 400);
-    title = `${amount} Yıldız yükle`;
-    description = `Çiftlik Vadisi: oyun bakiyene ${amount} Yıldız`;
+    [title, description] = tx(lc, "dep", amount);
     payload = `dep:${amount}:${user.id}`;
   } else if (item === "S0") {
     wallet = true;
     if (!(await starterOffer(env, user.id))) return json({ error: "not_available" }, 409);
     amount = STARTER_PRICE;
-    title = "Başlangıç Paketi";
-    description = "Çiftlik Vadisi: yeni çiftçi + ördek + nakit (ilk gün, tek seferlik)";
+    [title, description] = tx(lc, "starter");
     payload = `starter:${user.id}`;
   } else if (item === "farmer") {
     wallet = true;
     const paid = await listPaid(env, user.id);
     if (paid.length >= MAX_EXTRA) return json({ error: "full", count: paid.length }, 409);
-    title = "Yeni çiftçi";
-    description = "Çiftlik Vadisi: tarlada çalışacak yeni bir çiftçi";
+    [title, description] = tx(lc, "farmer");
     payload = `farmer:${user.id}`;
   } else if (Object.prototype.hasOwnProperty.call(UNLOCK_ITEMS, item)) {
     wallet = true;
     const have = await listUnlocks(env, user.id);
     if (have[item]) return json({ error: "owned" }, 409);
-    title = EARLY[item] ? `${UNLOCK_ITEMS[item]} erken açılış` : `${UNLOCK_ITEMS[item]} kilidi`;
-    description = `Çiftlik Vadisi: ${UNLOCK_ITEMS[item]} satın alma hakkı`;
+    [title, description] = tx(lc, "unlock", aniName(lc, item), !!EARLY[item]);
     payload = `unlock:${item}:${user.id}`;
     amount = await unlockAmount(env, user.id, item);
   } else {
