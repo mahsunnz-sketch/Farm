@@ -9,6 +9,7 @@ import * as admintest from "../functions/api/admintest.js";
 import * as gold from "../functions/api/gold.js";
 import * as withdraw from "../functions/api/withdraw.js";
 import * as remind from "../functions/api/remind.js";
+import * as botinfo from "../functions/api/botinfo.js";
 import { remindUsers } from "./lib/tg.js";
 import * as adminwd from "../functions/api/adminwd.js";
 
@@ -23,6 +24,7 @@ const routes = {
   "/api/withdraw": withdraw,
   "/api/adminwd": adminwd,
   "/api/remind": remind,
+  "/api/botinfo": botinfo,
 };
 
 export default {
