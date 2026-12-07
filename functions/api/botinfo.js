@@ -16,6 +16,9 @@ const DESC = {
   hi: "फ़ार्म वैली में आपका स्वागत है! 🌾 अपना खेत बोएँ, गेहूँ काटें, बाज़ार में बेचें और खेत को बढ़ाएँ। मुर्गियाँ, बत्तख, भेड़, गाय, मधुमक्खियाँ और बहुत कुछ आपका इंतज़ार कर रहा है। दोस्त को बुलाएँ, आप दोनों को मुफ़्त बत्तख मिलेगी 🦆 खेलने के लिए Start दबाएँ।",
 };
 
+// Bot adı: Türkçe ve İngilizce (varsayılan) aynen kalır; diğer dillerde yerel ad.
+const NAME = { ru: "Гусиная ферма", hi: "गूज़ फ़ार्म", ar: "مزرعة الإوز", es: "Granja de Gansos", de: "Gänsefarm", fr: "Ferme des Oies", pt: "Fazenda dos Gansos", id: "Peternakan Angsa", az: "Qaz Fermasi" };
+
 export async function onRequest({ request, env }) {
   if (!env.SECRET || !env.BOT_TOKEN) return json({ error: "not_configured" }, 500);
   const url = new URL(request.url);
@@ -26,5 +29,10 @@ export async function onRequest({ request, env }) {
     const d = await tgApi(env, "setMyDescription", lc ? { description: DESC[lc], language_code: lc } : { description: DESC[lc] });
     out.push({ lang: lc || "varsayılan", about: !!(a && a.ok), description: !!(d && d.ok), err: (a && !a.ok && a.description) || (d && !d.ok && d.description) || null });
   }
-  return json({ ok: out.every((x) => x.about && x.description), results: out });
+  const names = [];
+  for (const lc of Object.keys(NAME)) {
+    const n = await tgApi(env, "setMyName", { name: NAME[lc], language_code: lc });
+    names.push({ lang: lc, ok: !!(n && n.ok), err: n && !n.ok ? n.description : null });
+  }
+  return json({ ok: out.every((x) => x.about && x.description) && names.every((x) => x.ok), results: out, names });
 }
