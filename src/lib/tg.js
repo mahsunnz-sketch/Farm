@@ -15,9 +15,13 @@ export const EX_PRICE = { c: 100, d: 100, s: 100, p: 100, w: 100, z: 150, e: 150
 export const EX_MAX = { c: 5, d: 4, s: 3, p: 3, w: 3, z: 4, e: 4, o: 4, t: 4 };
 export const EX_MIN = { c: 99 }; // yalnızca tavuk altınla; ek adedi Yıldızla satılmaz
 export function isExtra(item) { const m = /^\+([cdspwzeot])([2-9])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]] && +m[2] >= (EX_MIN[m[1]] || 2); }
+export const ALL_PRICE = 2000; // tüm hayvanların kilidi + her hayvandan 1 hediye
+export const ALL_KEYS = ["d","s","p","w","z","e","o","t","D","S","P","W","Z","E","O","T","ALL"];
+export async function grantAll(env, uid, charge) { for (const k of ALL_KEYS) await recordUnlock(env, uid, k, charge); }
 export function unlockPrice(item) { return UNLOCK_PRICE[item] || 100; }
 // Erken açılış: 200 Yıldız; normal 150 Yıldızı daha önce ödediyse sadece 50 fark.
 export async function unlockAmount(env, uid, item) {
+  if (item === "ALL") return ALL_PRICE;
   if (isExtra(item)) return EX_PRICE[item[1]];
   if (EARLY[item]) {
     const have = await listUnlocks(env, uid);
@@ -384,6 +388,8 @@ const TXT = {
   thxFarmer: [() => "Teşekkürler! Yeni çiftçin tarlada işe başlıyor 🌾", () => "Thank you! Your new farmer is starting work in the field 🌾", () => "Спасибо! Твой новый фермер выходит на поле 🌾", () => "धन्यवाद! आपका नया किसान खेत में काम शुरू कर रहा है 🌾"],
   thxExtra: [(a) => `Teşekkürler! Yeni ${a} geliyor 🎉`, (a) => `Thank you! Your new ${a} is on its way 🎉`, (a) => `Спасибо! Твоё новое животное уже в пути: ${a} 🎉`, (a) => `धन्यवाद! आपका नया ${a} आ रहा है 🎉`],
   extra: [(a) => [`Ek ${a}`, `Çiftlik Vadisi: 1 adet ${a}`], (a) => [`Extra ${a}`, `Farm Valley: 1 more ${a}`], (a) => [`Ещё: ${a}`, `Ферма-долина: ещё одно животное — ${a}`], (a) => [`एक और ${a}`, `फ़ार्म वैली: 1 और ${a}`]],
+  thxAll: [() => "Teşekkürler! Bütün hayvanların kilidi açıldı, her hayvandan 1 tane çiftliğine geliyor 🎉", () => "Thank you! All animals are unlocked and 1 of each is joining your farm 🎉", () => "Спасибо! Все животные открыты, по одному каждого уже едет на ферму 🎉", () => "धन्यवाद! सभी जानवर अनलॉक हो गए और हर जानवर में से 1 आपके खेत में आ रहा है 🎉"],
+  all: [() => ["Tüm hayvanlar", "Çiftlik Vadisi: bütün hayvanların kilidi + her hayvandan 1 hediye"], () => ["All animals", "Farm Valley: unlock every animal + 1 of each as a gift"], () => ["Все животные", "Ферма-долина: открыть всех животных + по одному в подарок"], () => ["सभी जानवर", "फ़ार्म वैली: सभी जानवर अनलॉक + हर जानवर में से 1 तोहफ़ा"]],
   thxUnlock: [(a) => `Teşekkürler! ${a} artık satın alınabilir 🎉`, (a) => `Thank you! You can now buy ${a} 🎉`, (a) => `Спасибо! Теперь можно купить: ${a} 🎉`, (a) => `धन्यवाद! अब आप ${a} खरीद सकते हैं 🎉`],
 };
 export function tx(lc, key, ...a) { return TXT[key][LI(lc)](...a); }
