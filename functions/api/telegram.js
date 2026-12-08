@@ -52,7 +52,10 @@ export async function onRequest({ request, env }) {
 
   // 1b) Davet linki: /start ref_<id>  -> davet kaydı + oyunu açan düğme
   const txt = u.message && typeof u.message.text === "string" ? u.message.text : "";
-  const sm = /^\/start(?:@\w+)?\s+ref_(\d+)\s*$/.exec(txt) || (/^\/start(?:@\w+)?\s*$/.test(txt) ? [] : null);
+  // /start <herhangi bir parametre> (ortaklık, TikTok vb.) de karşılanır; yalnızca ref_<sayı> davet kaydı açar.
+  const sp0 = /^\/start(?:@\w+)?(?:\s+(\S+))?\s*$/.exec(txt);
+  const rm = sp0 && sp0[1] ? /^ref_(\d+)$/.exec(sp0[1]) : null;
+  const sm = sp0 ? (rm ? rm : []) : null;
   if (sm && u.message.from) {
     if (sm[1]) { try { await recordReferral(env, sm[1], u.message.from.id); } catch {} }
     const lc = String(u.message.from.language_code || "tr").slice(0, 2);
