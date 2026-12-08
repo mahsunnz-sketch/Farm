@@ -2522,7 +2522,7 @@ function refreshUI(){
       var xp=exNeedPay(d.k);
       var early=!!SRV.unl[d.k.toUpperCase()],lock=dayNum()<UNLOCK_DAY[d.k]&&!early,canEarly=lock&&!!d.big&&!!(TGW&&TGW.openInvoice&&TGW.initData),needStar=!!(STAR_ITEM[d.k]&&!SRV.unl[d.k]&&n===0);
       t.textContent=lock?L('Kilitli · Gün '+UNLOCK_DAY[d.k]):(n>0?L(d.name)+' '+n+'/'+d.max:L('Satılık'));
-      if(xp&&!lock){p.textContent=EX_COST[d.k]+' ⭐';var bx=L('Al +'+EX_COST[d.k]+'⭐');if(b.textContent!==bx){b.textContent=bx;b.style.fontSize=d.big?'11px':'15px'}b.classList.toggle('off',!(TGW&&TGW.openInvoice&&TGW.initData));return}
+      if(xp&&!lock){var isx=d.big?'13px':'17px';p.innerHTML=fmtN(cs)+' <span class="ico" style="width:'+isx+';height:'+isx+'" data-i="coin"></span> +'+EX_COST[d.k]+'⭐';injectIcons(p);var bx=L('Al +'+EX_COST[d.k]+'⭐');if(b.textContent!==bx){b.textContent=bx;b.style.fontSize=d.big?'11px':'15px'}b.classList.toggle('off',G.coins<cs||!(TGW&&TGW.openInvoice&&TGW.initData));return}
       {var isz=d.big?'13px':'17px';p.innerHTML=fmtN(cs)+' <span class="ico" style="width:'+isz+';height:'+isz+'" data-i="coin"></span>';injectIcons(p)}
       var bl=L(canEarly?'Erken '+earlyPrice(d.k)+'⭐':((needStar&&!lock)?'Al +'+STAR_COST[d.k]+'⭐':'Al'));if(b.textContent!==bl){b.textContent=bl;b.style.fontSize=d.big?((canEarly||(needStar&&!lock))?'11px':'13px'):((canEarly||(needStar&&!lock))?'15px':'19px')}
       b.classList.toggle('off',(lock&&!canEarly)||G.coins<cs)}
@@ -2541,6 +2541,7 @@ function buyAnimal(k){
   var day=dayNum();if(day<UNLOCK_DAY[k]&&!SRV.unl[k.toUpperCase()]){if(d.big&&TGW&&TGW.openInvoice&&TGW.initData){var c0=aCost(d);if(G.coins<c0){toast('Önce '+fmtN(c0)+' altın gerekli.');SND.err();return}starEarly(k);return}toast(TF('{0} #. günde açılır (şu an #. gün).',d.name,UNLOCK_DAY[k],day));SND.err();return}
   if(exNeedPay(k)){
     if(!(TGW&&TGW.openInvoice&&TGW.initData)){toast(TF('{0} yalnızca Telegram içinde # ⭐ ile açılır.',d.name,EX_COST[k]));SND.err();return}
+    var ce=aCost(d);if(G.coins<ce){toast('Yetersiz altın: '+fmtN(ce)+' gerekli.');SND.err();return}
     starExtra(k,n+1);return}
   var c=aCost(d);if(G.coins<c){toast('Yetersiz altın: '+fmtN(c)+' gerekli.');SND.err();return}
   if(STAR_ITEM[k]&&!SRV.unl[k]&&n===0){
@@ -2806,7 +2807,7 @@ function giftsApply(){
   var any=false;
   if(SRV.unl&&SRV.unl.X&&!G.starterDone){if(giveDuck()){G.starterDone=1;toast(L('Başlangıç paketin geldi: 1 ördek!'));any=true}}
   if(SRV.invited&&!G.inviteGift){if(giveDuck()){G.inviteGift=1;toast(L('Davet hediyesi: 1 ördek!'));any=true}}
-  ANI.forEach(function(d){var g=0;while(g++<6&&cnt(d.k)<d.max&&SRV.unl&&SRV.unl['+'+d.k+(cnt(d.k)+1)]){if(!giveAn(d.k))break;toast(TF('{0} senin! {1}',d.name,d.tip));any=true}});
+  ANI.forEach(function(d){var g=0;while(g++<6&&cnt(d.k)<d.max&&SRV.unl&&SRV.unl['+'+d.k+(cnt(d.k)+1)]){var gc=aCost(d);if(!giveAn(d.k))break;G.coins=Math.max(0,G.coins-gc);toast(TF('{0} senin! {1}',d.name,d.tip));any=true}});
   if(any){save();refreshUI();if(modalOpen)renderModal()}
 }
 function refAvail(){return Math.max(0,(SRV.refs||0)-(G.refClaimed||0))}
