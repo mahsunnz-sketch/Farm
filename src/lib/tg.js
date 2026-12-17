@@ -197,7 +197,8 @@ export async function recordReferral(env, inviter, invitee) {
       if (rows.length === 3) {
         const until = Date.now() + 24 * 3600 * 1000;
         for (const u of [inviter, ...rows.map((x) => x.invitee)]) {
-          await env.DB.prepare("INSERT OR IGNORE INTO boosts (uid, until) VALUES (?, ?)").bind(String(u), until).run();
+          const g = await env.DB.prepare("INSERT OR IGNORE INTO boosts (uid, until) VALUES (?, ?)").bind(String(u), until).run();
+          if (g.meta && g.meta.changes) await notifyBoost(env, u);
         }
       }
     } catch {}
@@ -408,9 +409,19 @@ const TXT = {
   extra: [(a) => [`Ek ${a}`, `Çiftlik Vadisi: 1 adet ${a}`], (a) => [`Extra ${a}`, `Farm Valley: 1 more ${a}`], (a) => [`Ещё: ${a}`, `Ферма-долина: ещё одно животное — ${a}`], (a) => [`एक और ${a}`, `फ़ार्म वैली: 1 और ${a}`]],
   thxAll: [() => "Teşekkürler! Bütün hayvanların kilidi açıldı, her hayvandan 1 tane çiftliğine geliyor 🎉", () => "Thank you! All animals are unlocked and 1 of each is joining your farm 🎉", () => "Спасибо! Все животные открыты, по одному каждого уже едет на ферму 🎉", () => "धन्यवाद! सभी जानवर अनलॉक हो गए और हर जानवर में से 1 आपके खेत में आ रहा है 🎉"],
   all: [() => ["Tüm hayvanlar", "Çiftlik Vadisi: bütün hayvanların kilidi + her hayvandan 1 hediye"], () => ["All animals", "Farm Valley: unlock every animal + 1 of each as a gift"], () => ["Все животные", "Ферма-долина: открыть всех животных + по одному в подарок"], () => ["सभी जानवर", "फ़ार्म वैली: सभी जानवर अनलॉक + हर जानवर में से 1 तोहफ़ा"]],
+  boost: [() => ["🥚✨ Altın yumurta etkinliği başladı!\n\nArkadaşların katıldı: 24 saat boyunca ördeklerin altın yumurtluyor, yumurtaların 2 kat değerli. Hemen çiftliğe gir ve topla! 🦆", "🥚 Yumurtaları topla"], () => ["🥚✨ Golden egg event started!\n\nYour friends joined: for 24 hours your ducks lay golden eggs worth double. Go to your farm and collect them! 🦆", "🥚 Collect the eggs"], () => ["🥚✨ Началось событие «Золотое яйцо»!\n\nДрузья присоединились: 24 часа твои утки несут золотые яйца, они стоят вдвое больше. Заходи на ферму и собирай! 🦆", "🥚 Собрать яйца"], () => ["🥚✨ गोल्डन अंडा इवेंट शुरू!\n\nदोस्त जुड़ गए: 24 घंटे तक आपकी बत्तखें सुनहरे अंडे देंगी, जिनकी कीमत दोगुनी है। अभी खेत पर जाएँ और इकट्ठा करें! 🦆", "🥚 अंडे इकट्ठा करें"]],
   thxUnlock: [(a) => `Teşekkürler! ${a} artık satın alınabilir 🎉`, (a) => `Thank you! You can now buy ${a} 🎉`, (a) => `Спасибо! Теперь можно купить: ${a} 🎉`, (a) => `धन्यवाद! अब आप ${a} खरीद सकते हैं 🎉`],
 };
 export function tx(lc, key, ...a) { return TXT[key][LI(lc)](...a); }
+
+// Altın yumurta etkinliği başlayınca oyuncuya bot mesajı (botu hiç başlatmamışsa sessizce atlanır).
+export async function notifyBoost(env, uid) {
+  try {
+    const row = await env.DB.prepare("SELECT lang FROM users WHERE uid = ?").bind(String(uid)).first();
+    const [text, btn] = tx(row && row.lang, "boost");
+    await tgApi(env, "sendMessage", { chat_id: Number(uid), text, reply_markup: { inline_keyboard: [[{ text: btn, web_app: { url: env.PUBLIC_URL || SITE } }]] } });
+  } catch {}
+}
 
 // --- 24 saat girmeyen oyunculara hatırlatma (bot mesajı + fotoğraf + Oyna düğmesi) ---
 const REMIND = {
