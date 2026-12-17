@@ -15,6 +15,6 @@
       "database_name": "global-db"
     }
   ],
-  "triggers": { "crons": ["0 * * * *"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true }
 }

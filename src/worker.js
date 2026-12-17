@@ -12,7 +12,7 @@ import * as remind from "../functions/api/remind.js";
 import * as botinfo from "../functions/api/botinfo.js";
 import * as boostretro from "../functions/api/boostretro.js";
 import * as campaign from "../functions/api/campaign.js";
-import { remindUsers } from "./lib/tg.js";
+import { remindUsers, runScheduledJobs } from "./lib/tg.js";
 import * as adminwd from "../functions/api/adminwd.js";
 
 const routes = {
@@ -42,7 +42,10 @@ export default {
     return env.ASSETS.fetch(request);
   },
   // Her saat başı: 24 saattir girmeyen oyunculara hatırlatma gönder
+  // Her 5 dakikada bir çağrılır: hatırlatma yalnızca saat başında, zamanlı işler (kampanya) her seferinde.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(remindUsers(env).catch(() => {}));
+    const minute = new Date(event.scheduledTime || Date.now()).getUTCMinutes();
+    if (minute === 0) ctx.waitUntil(remindUsers(env).catch(() => {}));
+    ctx.waitUntil(runScheduledJobs(env).catch(() => {}));
   },
 };

@@ -471,6 +471,38 @@ const CAMP = {
   ru: ["🥚✨ СОБЫТИЕ «ЗОЛОТОЕ ЯЙЦО»!\n\nПозови 3 друзей на ферму: ты и твои друзья получите золотые яйца на 24 часа, а яйца твоих уток будут стоить ВДВОЕ больше 🦆\n\nПоделись ссылкой-приглашением на экране «Друзья»!", "🌾 На ферму"],
   hi: ["🥚✨ गोल्डन अंडा इवेंट!\n\n3 दोस्तों को अपने खेत पर बुलाएँ: आपको और आपके दोस्तों को 24 घंटे सुनहरे अंडे मिलेंगे और आपकी बत्तख के अंडे की कीमत दोगुनी होगी 🦆\n\nदोस्तों वाली स्क्रीन से अपना इनवाइट लिंक शेयर करें!", "🌾 खेत पर जाएँ"],
 };
+export async function grantRetroBoost(env) {
+  await init(env);
+  const until = Date.now() + 24 * 3600 * 1000;
+  const inviters = (await env.DB.prepare("SELECT inviter FROM referrals GROUP BY inviter HAVING COUNT(*) >= 3").all()).results || [];
+  let given = 0;
+  for (const { inviter } of inviters) {
+    const kids = (await env.DB.prepare("SELECT invitee FROM referrals WHERE inviter = ? ORDER BY at ASC LIMIT 3").bind(inviter).all()).results || [];
+    for (const u of [inviter, ...kids.map((x) => x.invitee)]) {
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO boosts (uid, until) VALUES (?, ?)").bind(String(u), until).run();
+      if (r.meta && r.meta.changes) { given++; await notifyBoost(env, u); await new Promise((ok) => setTimeout(ok, 60)); }
+    }
+  }
+  return { inviters: inviters.length, given };
+}
+
+// Zamanlı tek seferlik iş: 17 Aralık 2026 23:00 (İstanbul = 20:00 UTC): eski 3+ davetlilere altın yumurta, sonra herkese kampanya mesajı.
+// Her 5 dakikada bir çağrılır, işi aşama aşama bitirir; 3 saatten fazla gecikirse atlar.
+export const JOB_AT = Date.UTC(2026, 11, 17, 20, 0, 0);
+export async function runScheduledJobs(env) {
+  await init(env);
+  const now = Date.now();
+  if (now < JOB_AT) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, state INTEGER NOT NULL DEFAULT 0)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO jobs (name, state) VALUES ('goldegg1', 0)").run();
+  const j = await env.DB.prepare("SELECT state FROM jobs WHERE name = 'goldegg1'").first();
+  let st = j ? Number(j.state) : 2;
+  if (st >= 2) return;
+  if (now > JOB_AT + 3 * 3600 * 1000) { await env.DB.prepare("UPDATE jobs SET state = 2 WHERE name = 'goldegg1'").run(); return; }
+  if (st === 0) { await env.DB.prepare("UPDATE jobs SET state = 1 WHERE name = 'goldegg1'").run(); await grantRetroBoost(env); return; }
+  const r = await campaignBatch(env, 40);
+  if (r.left === 0) await env.DB.prepare("UPDATE jobs SET state = 2 WHERE name = 'goldegg1'").run();
+}
 export async function campaignBatch(env, limit = 40) {
   await init(env);
   const now = Date.now();
