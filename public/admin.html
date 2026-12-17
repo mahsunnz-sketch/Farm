@@ -48,6 +48,7 @@ button{background:var(--acc);color:#fff;border:0;margin-top:8px;cursor:pointer}
 <h2>Test aracı</h2><div class="card"><input id="tuid" type="text" inputmode="numeric" placeholder="Oyuncu ID (örn. 8626289466)" autocomplete="off">
 <button onclick="tst('')">Hesabı test için hazırla (100 gün, kilitler açık, 1M altın)</button>
 <button onclick="tst('&pool=1')">Hazırla + test geliri ekle (havuz dolsun)</button>
+<button onclick="camp()">Altın yumurta kampanya mesajını herkese gönder</button>
 <button onclick="bretro()">Eski 3 davetlilere altın yumurta ver</button>
 <button onclick="binfo()">Bot yazılarını ve adlarını dillere göre güncelle</button>
 <button onclick="rem()">Bu ID'ye hatırlatma mesajı gönder (deneme)</button>
@@ -89,6 +90,11 @@ function load(){
 }
 function tst(q){var id=$('tuid').value.replace(/\D/g,'');if(!id){$('tmsg').textContent='Önce oyuncu ID yaz.';return}
   fetch('/api/admintest?uid='+id+q,{headers:{'x-admin-key':KEY}}).then(function(r){return r.json().then(function(j){$('tmsg').textContent=r.ok?(j.note||'Geri alındı.'):'Hata: '+(j.error||r.status);load()})}).catch(function(){$('tmsg').textContent='Gönderilemedi.'})}
+function camp(){if(!confirm('Mesaj fotoğrafla tüm oyunculara gidecek. Göndereyim mi?'))return;var tot=0,blk=0,fl=0;$('tmsg').textContent='Gönderiliyor...';
+  (function step(){fetch('/api/campaign',{headers:{'x-admin-key':KEY}}).then(function(r){return r.json()}).then(function(j){
+    if(!j.ok){$('tmsg').textContent='Olmadı: '+JSON.stringify(j);return}
+    tot+=j.sent;blk+=j.blocked;fl+=j.failed;$('tmsg').textContent='Gönderiliyor... gitti: '+tot+', kalan: '+j.left;
+    if(j.left>0&&(j.sent+j.blocked+j.failed)>0)setTimeout(step,500);else $('tmsg').textContent='Bitti: '+tot+' kişiye gitti, '+blk+' kişi botu engellemiş, '+fl+' hata, kalan: '+j.left}).catch(function(){$('tmsg').textContent='Olmadı (bağlantı). Tekrar basabilirsin, gidenlere ikinci kez gitmez.'})})()}
 function bretro(){$('tmsg').textContent='Veriliyor...';fetch('/api/boostretro',{headers:{'x-admin-key':KEY}}).then(function(r){return r.json()}).then(function(j){$('tmsg').textContent=j.ok?'Tamam: '+j.inviters+' davet eden bulundu, '+j.given+' kişiye 24 saat altın yumurta verildi.':'Olmadı: '+JSON.stringify(j)}).catch(function(){$('tmsg').textContent='Olmadı.'})}
 function binfo(){$('tmsg').textContent='Güncelleniyor...';fetch('/api/botinfo',{headers:{'x-admin-key':KEY}}).then(function(r){return r.json()}).then(function(j){$('tmsg').textContent=j.ok?'Tamam: yazılar ve bot adları güncellendi.':'Olmadı: '+JSON.stringify(j.names||j.results||j)}).catch(function(){$('tmsg').textContent='Olmadı.'})}
 function rem(){var id=$('tuid').value.replace(/\D/g,'');if(!id){$('tmsg').textContent='Önce oyuncu ID yaz.';return}

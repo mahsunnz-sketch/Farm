@@ -11,6 +11,7 @@ import * as withdraw from "../functions/api/withdraw.js";
 import * as remind from "../functions/api/remind.js";
 import * as botinfo from "../functions/api/botinfo.js";
 import * as boostretro from "../functions/api/boostretro.js";
+import * as campaign from "../functions/api/campaign.js";
 import { remindUsers } from "./lib/tg.js";
 import * as adminwd from "../functions/api/adminwd.js";
 
@@ -27,6 +28,7 @@ const routes = {
   "/api/remind": remind,
   "/api/botinfo": botinfo,
   "/api/boostretro": boostretro,
+  "/api/campaign": campaign,
 };
 
 export default {

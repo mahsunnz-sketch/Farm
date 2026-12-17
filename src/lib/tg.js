@@ -104,7 +104,7 @@ export async function init(env) {
   for (const col of ["pend REAL DEFAULT 0", "earned INTEGER DEFAULT 0"]) {
     try { await env.DB.prepare("ALTER TABLE referrals ADD COLUMN " + col).run(); } catch {}
   }
-  for (const col of ["lang TEXT", "reminded INTEGER", "rcount INTEGER DEFAULT 0", "blocked INTEGER DEFAULT 0"]) {
+  for (const col of ["lang TEXT", "reminded INTEGER", "rcount INTEGER DEFAULT 0", "blocked INTEGER DEFAULT 0", "camp INTEGER DEFAULT 0"]) {
     try { await env.DB.prepare("ALTER TABLE users ADD COLUMN " + col).run(); } catch {}
   }
   ready = true;
@@ -462,6 +462,39 @@ export async function remindUsers(env, limit = 150) {
     await new Promise((res) => setTimeout(res, 50));
   }
   return { due: rows.length, sent, blocked, failed };
+}
+// --- Kampanya mesajı (tek seferlik toplu duyuru, fotoğraflı): altın yumurta ---
+export const CAMP_ID = 1;
+const CAMP = {
+  tr: ["🥚✨ ALTIN YUMURTA ETKİNLİĞİ!\n\n3 arkadaşını çiftliğe çağır: sen ve arkadaşların 24 saat boyunca altın yumurta kazanın, ördek yumurtaların 2 KAT değerli olsun 🦆\n\nDavet linkini Arkadaşlar ekranından paylaş!", "🌾 Çiftliğe git"],
+  en: ["🥚✨ GOLDEN EGG EVENT!\n\nInvite 3 friends to your farm: you and your friends get golden eggs for 24 hours, and your duck eggs are worth DOUBLE 🦆\n\nShare your invite link from the Friends screen!", "🌾 Go to the farm"],
+  ru: ["🥚✨ СОБЫТИЕ «ЗОЛОТОЕ ЯЙЦО»!\n\nПозови 3 друзей на ферму: ты и твои друзья получите золотые яйца на 24 часа, а яйца твоих уток будут стоить ВДВОЕ больше 🦆\n\nПоделись ссылкой-приглашением на экране «Друзья»!", "🌾 На ферму"],
+  hi: ["🥚✨ गोल्डन अंडा इवेंट!\n\n3 दोस्तों को अपने खेत पर बुलाएँ: आपको और आपके दोस्तों को 24 घंटे सुनहरे अंडे मिलेंगे और आपकी बत्तख के अंडे की कीमत दोगुनी होगी 🦆\n\nदोस्तों वाली स्क्रीन से अपना इनवाइट लिंक शेयर करें!", "🌾 खेत पर जाएँ"],
+};
+export async function campaignBatch(env, limit = 40) {
+  await init(env);
+  const now = Date.now();
+  const where = "FROM users WHERE COALESCE(camp,0) < ? AND COALESCE(blocked,0) = 0 AND uid NOT IN (SELECT uid FROM boosts WHERE until > ?)";
+  const rows = (await env.DB.prepare("SELECT uid, lang " + where + " LIMIT ?").bind(CAMP_ID, now, limit).all()).results || [];
+  let sent = 0, blocked = 0, failed = 0;
+  const base = env.PUBLIC_URL || SITE;
+  for (const u of rows) {
+    await env.DB.prepare("UPDATE users SET camp = ? WHERE uid = ?").bind(CAMP_ID, u.uid).run();
+    const t = CAMP[String(u.lang || "tr").slice(0, 2)] || CAMP.en;
+    const markup = { inline_keyboard: [[{ text: t[1], web_app: { url: base } }]] };
+    let r;
+    try {
+      r = await tgApi(env, "sendPhoto", { chat_id: Number(u.uid), photo: base + "/welcome.jpg", caption: t[0], reply_markup: markup });
+      if (r && !r.ok && r.error_code !== 403 && r.error_code !== 429) r = await tgApi(env, "sendMessage", { chat_id: Number(u.uid), text: t[0], reply_markup: markup });
+    } catch { r = { ok: false }; }
+    if (r && r.ok) sent++;
+    else if (r && (r.error_code === 403 || r.error_code === 400)) { blocked++; await env.DB.prepare("UPDATE users SET blocked = 1 WHERE uid = ?").bind(u.uid).run(); }
+    else if (r && r.error_code === 429) { failed++; await env.DB.prepare("UPDATE users SET camp = 0 WHERE uid = ?").bind(u.uid).run(); break; }
+    else failed++;
+    await new Promise((res) => setTimeout(res, 60));
+  }
+  const left = await env.DB.prepare("SELECT COUNT(*) n " + where).bind(CAMP_ID, Date.now()).first();
+  return { sent, blocked, failed, left: left ? left.n : 0 };
 }
 export async function remindStats(env) {
   await init(env);
