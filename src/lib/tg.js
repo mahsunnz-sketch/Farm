@@ -92,6 +92,7 @@ export async function init(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS users (uid TEXT PRIMARY KEY, first INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS referrals (invitee TEXT PRIMARY KEY, inviter TEXT NOT NULL, at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS referrals_inviter ON referrals(inviter)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS boosts (uid TEXT PRIMARY KEY, until INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS gold (uid TEXT PRIMARY KEY, bal INTEGER NOT NULL DEFAULT 0, credit REAL NOT NULL DEFAULT 0, at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS withdrawals (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, address TEXT NOT NULL, gold INTEGER NOT NULL, usd REAL NOT NULL, status TEXT NOT NULL, stats TEXT, at INTEGER NOT NULL, decided INTEGER, txid TEXT, credited INTEGER NOT NULL DEFAULT 0)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS wd_uid ON withdrawals(uid)"),
@@ -188,7 +189,24 @@ export async function recordReferral(env, inviter, invitee) {
   if (await userExists(env, invitee)) return false;
   const r = await env.DB.prepare("INSERT OR IGNORE INTO referrals (invitee, inviter, at) VALUES (?, ?, ?)")
     .bind(invitee, inviter, Date.now()).run();
-  return !!(r.meta && r.meta.changes);
+  const added = !!(r.meta && r.meta.changes);
+  // 3. arkadaş katılınca: davet eden ve o 3 kişi 24 saat altın yumurta (ördek yumurtası 2 kat) kazanır.
+  if (added) {
+    try {
+      const rows = (await env.DB.prepare("SELECT invitee FROM referrals WHERE inviter = ? ORDER BY at ASC").bind(inviter).all()).results || [];
+      if (rows.length === 3) {
+        const until = Date.now() + 24 * 3600 * 1000;
+        for (const u of [inviter, ...rows.map((x) => x.invitee)]) {
+          await env.DB.prepare("INSERT OR IGNORE INTO boosts (uid, until) VALUES (?, ?)").bind(String(u), until).run();
+        }
+      }
+    } catch {}
+  }
+  return added;
+}
+export async function boostUntil(env, uid) {
+  const r = await env.DB.prepare("SELECT until FROM boosts WHERE uid = ?").bind(String(uid)).first();
+  return r ? Number(r.until) : 0;
 }
 export async function countReferrals(env, uid) {
   await init(env);
