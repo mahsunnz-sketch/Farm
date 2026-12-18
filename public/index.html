@@ -986,6 +986,10 @@ var I18ROWS=[
 ['Hepsi açık','All unlocked','Всё открыто',,,,,,,,'सब खुला'],
 ['Altın yumurta etkinliği başladı! 24 saat boyunca ördek yumurtaların altın ve 2 kat değerli.','Golden egg event started! For 24 hours your duck eggs are golden and worth double.','Началось событие «Золотое яйцо»! 24 часа яйца твоих уток золотые и стоят вдвое больше.',,,,,,,,'गोल्डन अंडा इवेंट शुरू! 24 घंटे तक आपकी बत्तखों के अंडे सुनहरे और दोगुनी कीमत के हैं।'],
 ['3 arkadaşını çağır: sen ve arkadaşların 24 saat boyunca altın yumurta kazanın! 🥚✨ (ördek yumurtası 2 kat)','Invite 3 friends: you and your friends get golden eggs for 24 hours! 🥚✨ (duck eggs worth double)','Позови 3 друзей: ты и они получите золотые яйца на 24 часа! 🥚✨ (яйца уток вдвое дороже)',,,,,,,,'3 दोस्तों को बुलाएँ: आप और आपके दोस्तों को 24 घंटे सुनहरे अंडे मिलेंगे! 🥚✨ (बत्तख का अंडा दोगुना)'],
+['Altın + Yıldız','Gold + Stars','Золото + Звёзды',,,,,,,,'सोना + स्टार्स'],
+['altın','gold','золота',,,,,,,,'सोना'],
+['Sadece Yıldız (altınsız)','Stars only (no gold)','Только Звёзды (без золота)',,,,,,,,'सिर्फ़ स्टार्स (बिना सोने के)'],
+['Altın harcamadan, sadece Yıldızla al.','Buy with Stars only, no gold spent.','Купить только за Звёзды, без золота.',,,,,,,,'सोना खर्च किए बिना सिर्फ़ स्टार्स से खरीदें।'],
 ['Altın yumurta aktif! Kalan:','Golden eggs active! Time left:','Золотые яйца активны! Осталось:',,,,,,,,'सुनहरे अंडे चालू! बचा समय:']
 ];
 var LCODE={en:1,ru:2,id:3,az:4,ar:5,es:6,de:7,fr:8,pt:9,hi:10};
@@ -2544,8 +2548,26 @@ function buyFarmer(){
   openModal('hire');
 }
 function animalSound(k,v){if(k==='c')SND.cluck(v);else if(k==='d')SND.quack();else if(k==='s')SND.baa(v);else if(k==='p')SND.buzz();else if(k==='z')SND.oink();else if(k==='e')SND.baa(1.35);else if(k==='o')SND.honk();else if(k==='t')SND.gobble();else SND.moo()}
-function buyAnimal(k){
+var soK='z',SO_COST=300;
+function starOnly(k,t){
+  if(starBusy)return;starBusy=true;var it='$'+k+t;toast('Ödeme ekranı hazırlanıyor...');
+  function end(){starBusy=false}
+  starPost('/api/invoice',{initData:TGW.initData,item:it}).then(function(r){
+    if(r.status===409){starSync().then(function(){end();giftsApply()});return}
+    if(r.status!==200||!r.j||!(r.j.link||r.j.paid)){end();toast('Satın alma şu an kullanılamıyor.'+errTag(r));SND.err();return}
+    openInv(r,function(st){
+      if(st==='paid'){var n=0;toast('Ödeme alındı...');
+        (function poll(){starSync().then(function(){
+          if(SRV.unl[it]){end();giftsApply()}
+          else if(++n>=10){end();toast('Ödeme alındı ama henüz görünmedi. Biraz sonra tekrar dene.')}
+          else setTimeout(poll,1500)})})();
+      }else{end();toast(st==='cancelled'?'Ödeme iptal edildi.':st==='failed'?'Ödeme başarısız oldu.':'Ödeme bekleniyor...')}
+    });
+  }).catch(function(){end();toast('Bağlantı hatası. İnternetini kontrol et.')});
+}
+function buyAnimal(k,skip){
   var d=DEF[k],n=cnt(k);if(n>=d.max)return;
+  if(!skip&&d.big&&TGW&&TGW.openInvoice&&TGW.initData&&(exNeedPay(k)||(STAR_ITEM[k]&&!SRV.unl[k]&&n===0)||(dayNum()<UNLOCK_DAY[k]&&!SRV.unl[k.toUpperCase()]))){soK=k;openModal('sopt');return}
   var day=dayNum();if(day<UNLOCK_DAY[k]&&!SRV.unl[k.toUpperCase()]){if(d.big&&TGW&&TGW.openInvoice&&TGW.initData){var c0=aCost(d);if(G.coins<c0){toast('Önce '+fmtN(c0)+' altın gerekli.');SND.err();return}starEarly(k);return}toast(TF('{0} #. günde açılır (şu an #. gün).',d.name,UNLOCK_DAY[k],day));SND.err();return}
   if(exNeedPay(k)){
     if(!(TGW&&TGW.openInvoice&&TGW.initData)){toast(TF('{0} yalnızca Telegram içinde # ⭐ ile açılır.',d.name,EX_COST[k]));SND.err();return}
@@ -2666,7 +2688,12 @@ function head(t){return'<div class="phead"><h2>'+t+'</h2><button class="btn red 
 function cashTag(n){return'<span class="ico" style="width:18px;height:18px;vertical-align:-3px" data-i="cash"></span> '+fmtN(n)}
 function renderModal(){
   var p=$('panel'),h='',n=modalOpen;if(!n)return;
-  if(n==='market'){
+  if(n==='sopt'){
+    var d0=DEF[soK],c0=aCost(d0),sg=exNeedPay(soK)?EX_COST[soK]:STAR_COST[soK],has=G.coins>=c0;
+    h+=head(L(d0.name));
+    h+='<div class="item"><div class="tx"><b>'+L('Altın + Yıldız')+'</b><small>'+fmtN(c0)+' '+L('altın')+' + '+sg+' ⭐</small></div><button class="btn gold'+(has?'':' off')+'" data-so="gold"'+(has?'':' disabled')+'>⭐ '+sg+'</button></div>';
+    h+='<div class="item"><div class="tx"><b>'+L('Sadece Yıldız (altınsız)')+'</b><small>'+L('Altın harcamadan, sadece Yıldızla al.')+'</small></div><button class="btn gold" data-so="star">⭐ '+SO_COST+'</button></div>';
+  }else if(n==='market'){
     var ups=[
       {k:'yield',ic:'wheat',name:'Bol Hasat',d:'Hasat başına '+yieldPer()+' → '+(yieldPer()+1)+' buğday',b:100,m:1.7,max:9},
       {k:'speed',ic:'shovel',name:'Hızlı Büyüme',d:'Büyüme süresi '+growTime().toFixed(1)+' sn',b:120,m:1.7,max:8},
@@ -2837,6 +2864,7 @@ function giftsApply(){
   if(SRV.invited&&!G.inviteGift){if(giveDuck()){G.inviteGift=1;toast(L('Davet hediyesi: 1 ördek!'));any=true}}
   if(SRV.unl&&SRV.unl.ALL&&!G.allDone){G.allDone=1;ANI.forEach(function(d){if(cnt(d.k)<1)giveAn(d.k)});toast(L('Tüm hayvanlar çiftliğine geldi!'));any=true}
   ANI.forEach(function(d){var g=0;while(g++<6&&cnt(d.k)<d.max&&SRV.unl&&SRV.unl['+'+d.k+(cnt(d.k)+1)]){var gc=aCost(d);if(!giveAn(d.k))break;G.coins=Math.max(0,G.coins-gc);toast(TF('{0} senin! {1}',d.name,d.tip));any=true}});
+  ANI.forEach(function(d){var g=0;while(g++<6&&cnt(d.k)<d.max&&SRV.unl&&SRV.unl['$'+d.k+(cnt(d.k)+1)]){if(!giveAn(d.k))break;toast(TF('{0} senin! {1}',d.name,d.tip));any=true}});
   if(any){save();refreshUI();if(modalOpen)renderModal()}
 }
 function refAvail(){return Math.max(0,(SRV.refs||0)-(G.refClaimed||0))}
@@ -2947,6 +2975,7 @@ function redeemCode(raw){
 $('panel').addEventListener('click',function(ev){
   var t=ev.target.closest('button');if(!t||t.disabled)return;
   if(t.dataset.x){closeModal();return}
+  if(t.dataset.so){var k0=soK;closeModal();if(t.dataset.so==='star')starOnly(k0,cnt(k0)+1);else buyAnimal(k0,1);return}
   if(t.dataset.up){var k=t.dataset.up,mx={yield:9,speed:8,price:8,cap:8}[k],b={yield:[100,1.7],speed:[120,1.7],price:[150,1.8],cap:[200,1.8]}[k];
     if(G.up[k]>=mx)return;var c=cost(b[0],b[1],G.up[k]);if(G.cash<c){toast('Yetersiz nakit: '+fmtN(c)+' gerekli.');SND.err();return}
     G.cash-=c;G.up[k]++;SND.buy();toast('Yükseltildi!');save();renderModal();return}

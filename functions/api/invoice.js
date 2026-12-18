@@ -1,4 +1,4 @@
-import { grantAll, ALL_PRICE, isExtra, EX_PRICE, tx, aniName, json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
+import { isStarOnly, SO_PRICE, recordStarOnly, grantAll, ALL_PRICE, isExtra, EX_PRICE, tx, aniName, json, verifyInitData, tgApi, listPaid, listUnlocks, price, unlockAmount, EARLY, MAX_EXTRA, UNLOCK_ITEMS, DEPOSITS, getStars, spendStars, refundStars, recordPaid, recordUnlock, starterOffer, grantStarter, STARTER_PRICE } from "../../src/lib/tg.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
@@ -36,6 +36,13 @@ export async function onRequest({ request, env }) {
     [title, description] = tx(lc, "all");
     payload = `unlock:ALL:${user.id}`;
     amount = ALL_PRICE;
+  } else if (isStarOnly(item)) {
+    wallet = true;
+    const have = await listUnlocks(env, user.id);
+    if (have[item]) return json({ error: "owned" }, 409);
+    [title, description] = tx(lc, "extra", aniName(lc, item[1]));
+    payload = `unlock:${item}:${user.id}`;
+    amount = SO_PRICE;
   } else if (isExtra(item)) {
     wallet = true;
     const have = await listUnlocks(env, user.id);
@@ -62,6 +69,7 @@ export async function onRequest({ request, env }) {
         if (item === "S0") await grantStarter(env, user.id, charge);
         else if (item === "farmer") await recordPaid(env, user.id, charge);
         else if (item === "ALL") await grantAll(env, user.id, charge);
+        else if (isStarOnly(item)) await recordStarOnly(env, user.id, item, charge);
         else {
           await recordUnlock(env, user.id, item, charge);
           if (EARLY[item]) await recordUnlock(env, user.id, EARLY[item], charge);

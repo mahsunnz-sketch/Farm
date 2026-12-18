@@ -14,14 +14,22 @@ export const EARLY = { Z: "z", E: "e", O: "o", T: "t" }; // erken açılış (g�
 export const EX_PRICE = { c: 100, d: 100, s: 100, p: 100, w: 100, z: 150, e: 150, o: 150, t: 150 };
 export const EX_MAX = { c: 5, d: 4, s: 3, p: 3, w: 3, z: 4, e: 4, o: 4, t: 4 };
 export const EX_MIN = { c: 99 }; // yalnızca tavuk altınla; ek adedi Yıldızla satılmaz
+// Yalnızca Yıldızla (altınsız) hayvan: domuz/keçi/kaz/hindi, adet başına 300 ⭐. Öğe: $z1, $z2 ...
+export const SO_PRICE = 300;
+export function isStarOnly(item) { const m = /^\$([zeot])([1-4])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]]; }
 export function isExtra(item) { const m = /^\+([cdspwzeot])([2-9])$/.exec(item || ""); return !!m && +m[2] <= EX_MAX[m[1]] && +m[2] >= (EX_MIN[m[1]] || 2); }
 export const ALL_PRICE = 2000; // tüm hayvanların kilidi + her hayvandan 1 hediye
 export const ALL_KEYS = ["d","s","p","w","z","e","o","t","D","S","P","W","Z","E","O","T","ALL"];
 export async function grantAll(env, uid, charge) { for (const k of ALL_KEYS) await recordUnlock(env, uid, k, charge); }
+export async function recordStarOnly(env, uid, item, charge) {
+  await recordUnlock(env, uid, item, charge);
+  if (item[2] === "1") { await recordUnlock(env, uid, item[1], charge); await recordUnlock(env, uid, item[1].toUpperCase(), charge); }
+}
 export function unlockPrice(item) { return UNLOCK_PRICE[item] || 100; }
 // Erken açılış: 200 Yıldız; normal 150 Yıldızı daha önce ödediyse sadece 50 fark.
 export async function unlockAmount(env, uid, item) {
   if (item === "ALL") return ALL_PRICE;
+  if (isStarOnly(item)) return SO_PRICE;
   if (isExtra(item)) return EX_PRICE[item[1]];
   if (EARLY[item]) {
     const have = await listUnlocks(env, uid);
