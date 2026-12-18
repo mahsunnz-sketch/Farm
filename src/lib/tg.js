@@ -488,30 +488,40 @@ export async function grantRetroBoost(env) {
 
 // Zamanlı tek seferlik iş: 17 Aralık 2026 23:00 (İstanbul = 20:00 UTC): eski 3+ davetlilere altın yumurta, sonra herkese kampanya mesajı.
 // Her 5 dakikada bir çağrılır, işi aşama aşama bitirir; 3 saatten fazla gecikirse atlar.
-export const JOB_AT = Date.UTC(2026, 11, 17, 20, 0, 0);
-export async function runScheduledJobs(env) {
-  await init(env);
-  const now = Date.now();
-  if (now < JOB_AT) return;
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, state INTEGER NOT NULL DEFAULT 0)").run();
-  await env.DB.prepare("INSERT OR IGNORE INTO jobs (name, state) VALUES ('goldegg1', 0)").run();
-  const j = await env.DB.prepare("SELECT state FROM jobs WHERE name = 'goldegg1'").first();
-  let st = j ? Number(j.state) : 2;
-  if (st >= 2) return;
-  if (now > JOB_AT + 3 * 3600 * 1000) { await env.DB.prepare("UPDATE jobs SET state = 2 WHERE name = 'goldegg1'").run(); return; }
-  if (st === 0) { await env.DB.prepare("UPDATE jobs SET state = 1 WHERE name = 'goldegg1'").run(); await grantRetroBoost(env); return; }
-  const r = await campaignBatch(env, 40);
-  if (r.left === 0) await env.DB.prepare("UPDATE jobs SET state = 2 WHERE name = 'goldegg1'").run();
+// Kampanya turları: tur 1 = 17 Aralık (yapıldı). Tur 2 = 18 Aralık 23:00 (İstanbul). Sonra her cumartesi 23:00, 26 Aralık'tan başlayarak.
+const DAY = 86400000;
+const CAMP_FIRST = Date.UTC(2026, 11, 18, 20, 0, 0);
+const CAMP_WEEKLY = Date.UTC(2026, 11, 26, 20, 0, 0);
+export function campTime(id) { return id === 2 ? CAMP_FIRST : CAMP_WEEKLY + (id - 3) * 7 * DAY; }
+export function campRound(now) {
+  if (now < CAMP_FIRST) return 1;
+  if (now < CAMP_WEEKLY) return 2;
+  return 3 + Math.floor((now - CAMP_WEEKLY) / (7 * DAY));
 }
-export async function campaignBatch(env, limit = 40) {
+export async function runScheduledJobs(env) {
+  const now = Date.now();
+  const rid = campRound(now);
+  if (rid < 2) return;
+  await init(env);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, state INTEGER NOT NULL DEFAULT 0)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO jobs (name, state) VALUES ('camp', 1)").run();
+  const j = await env.DB.prepare("SELECT state FROM jobs WHERE name = 'camp'").first();
+  const done = j ? Number(j.state) : rid;
+  if (done >= rid) return;
+  // 3 saatten fazla gecikmişse o turu atla
+  if (now > campTime(rid) + 3 * 3600 * 1000) { await env.DB.prepare("UPDATE jobs SET state = ? WHERE name = 'camp'").bind(rid).run(); return; }
+  const r = await campaignBatch(env, 40, rid);
+  if (r.left === 0) await env.DB.prepare("UPDATE jobs SET state = ? WHERE name = 'camp'").bind(rid).run();
+}
+export async function campaignBatch(env, limit = 40, id = Math.max(1, campRound(Date.now()))) {
   await init(env);
   const now = Date.now();
   const where = "FROM users WHERE COALESCE(camp,0) < ? AND COALESCE(blocked,0) = 0 AND uid NOT IN (SELECT uid FROM boosts WHERE until > ?)";
-  const rows = (await env.DB.prepare("SELECT uid, lang " + where + " LIMIT ?").bind(CAMP_ID, now, limit).all()).results || [];
+  const rows = (await env.DB.prepare("SELECT uid, lang " + where + " LIMIT ?").bind(id, now, limit).all()).results || [];
   let sent = 0, blocked = 0, failed = 0;
   const base = env.PUBLIC_URL || SITE;
   for (const u of rows) {
-    await env.DB.prepare("UPDATE users SET camp = ? WHERE uid = ?").bind(CAMP_ID, u.uid).run();
+    await env.DB.prepare("UPDATE users SET camp = ? WHERE uid = ?").bind(id, u.uid).run();
     const t = CAMP[String(u.lang || "tr").slice(0, 2)] || CAMP.en;
     const markup = { inline_keyboard: [[{ text: t[1], web_app: { url: base } }]] };
     let r;
@@ -526,7 +536,7 @@ export async function campaignBatch(env, limit = 40) {
     else failed++;
     await new Promise((res) => setTimeout(res, 60));
   }
-  const left = await env.DB.prepare("SELECT COUNT(*) n " + where).bind(CAMP_ID, Date.now()).first();
+  const left = await env.DB.prepare("SELECT COUNT(*) n " + where).bind(id, Date.now()).first();
   return { sent, blocked, failed, left: left ? left.n : 0 };
 }
 export async function remindStats(env) {
