@@ -516,9 +516,8 @@ export async function campaignBatch(env, limit = 40) {
     const markup = { inline_keyboard: [[{ text: t[1], web_app: { url: base } }]] };
     let r;
     try {
-      // Önce altın yumurtlayan ördek animasyonu; olmazsa çiftlik fotoğrafı; o da olmazsa düz mesaj.
-      r = await tgApi(env, "sendAnimation", { chat_id: Number(u.uid), animation: base + "/golden.mp4", caption: t[0], reply_markup: markup, width: 720, height: 720 });
-      if (r && !r.ok && r.error_code !== 403 && r.error_code !== 429) r = await tgApi(env, "sendPhoto", { chat_id: Number(u.uid), photo: base + "/welcome.jpg", caption: t[0], reply_markup: markup });
+      // Kampanya fotoğrafı (golden.jpg); olmazsa düz mesaj.
+      r = await tgApi(env, "sendPhoto", { chat_id: Number(u.uid), photo: base + "/golden.jpg", caption: t[0], reply_markup: markup });
       if (r && !r.ok && r.error_code !== 403 && r.error_code !== 429) r = await tgApi(env, "sendMessage", { chat_id: Number(u.uid), text: t[0], reply_markup: markup });
     } catch { r = { ok: false }; }
     if (r && r.ok) sent++;
